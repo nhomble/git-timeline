@@ -18,7 +18,7 @@ func startServer() {
 	http.HandleFunc("/web/", serveStatic)
 
 	url := "http://localhost:8080"
-	fmt.Printf("=� git-oops server running on %s\n", url)
+	fmt.Printf("git-timeline server running on %s\n", url)
 
 	// Open browser after a short delay to ensure server is ready
 	go func() {
