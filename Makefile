@@ -13,6 +13,9 @@ build-all:
 	GOOS=darwin GOARCH=arm64 go build -o $(BINARY_NAME)-darwin-arm64 ./src
 	GOOS=windows GOARCH=amd64 go build -o $(BINARY_NAME)-windows-amd64.exe ./src
 
+fmt:
+	go fmt ./...
+
 clean:
 	rm -f $(BINARY_NAME)
 	rm -f $(BINARY_NAME)-*
