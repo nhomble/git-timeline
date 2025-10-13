@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -27,10 +28,26 @@ type Repo struct {
 }
 
 func main() {
+	port := 8080 // Default port
+
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "-s", "--serve":
-			startServer()
+			// Check for --port flag
+			if len(os.Args) > 2 && (os.Args[2] == "--port" || os.Args[2] == "-p") {
+				if len(os.Args) > 3 {
+					if p, err := strconv.Atoi(os.Args[3]); err == nil && p > 0 && p < 65536 {
+						port = p
+					} else {
+						fmt.Fprintf(os.Stderr, "Invalid port: %s\n", os.Args[3])
+						os.Exit(1)
+					}
+				} else {
+					fmt.Fprintf(os.Stderr, "--port requires a value\n")
+					os.Exit(1)
+				}
+			}
+			startServer(port)
 		case "-h", "--help", "help":
 			printUsage()
 			os.Exit(0)
@@ -55,13 +72,18 @@ COMMANDS:
     serve       Start the web UI server (opens browser on http://localhost:8080)
     help        Show this help message
 
+OPTIONS:
+    --port, -p  Specify port for web server (default: 8080)
+
 DEFAULT:
     When run without arguments, prints commits to stdout in chronological order
 
 EXAMPLES:
-    git-timeline                  # Print commits to terminal
-    git-timeline --serve          # Start web UI
-    git-timeline --help           # Show this help
+    git-timeline                        # Print commits to terminal
+    git-timeline --serve                # Start web UI on port 8080
+    git-timeline --serve --port 3000    # Start web UI on port 3000
+    git-timeline --serve -p 9090        # Start web UI on port 9090
+    git-timeline --help                 # Show this help
 
 DESCRIPTION:
     git-timeline helps you track changes across multiple git repositories using

@@ -12,12 +12,13 @@ import (
 	"time"
 )
 
-func startServer() {
+func startServer(port int) {
 	http.HandleFunc("/", serveIndex)
 	http.HandleFunc("/api/commits", getCommits)
 	http.HandleFunc("/web/", serveStatic)
 
-	url := "http://localhost:8080"
+	addr := fmt.Sprintf(":%d", port)
+	url := fmt.Sprintf("http://localhost:%d", port)
 	fmt.Printf("git-timeline server running on %s\n", url)
 
 	// Open browser after a short delay to ensure server is ready
@@ -28,7 +29,7 @@ func startServer() {
 		}
 	}()
 
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	log.Fatal(http.ListenAndServe(addr, nil))
 }
 
 // openBrowser opens the specified URL in the default browser
