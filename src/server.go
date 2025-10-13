@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -67,8 +68,9 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func serveStatic(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, "/web/")
-	filePath := filepath.Join("web", path)
+	urlPath := strings.TrimPrefix(r.URL.Path, "/web/")
+	// Use path.Join (not filepath.Join) - embed.FS always uses forward slashes
+	filePath := path.Join("web", urlPath)
 
 	data, err := webFS.ReadFile(filePath)
 	if err != nil {
@@ -77,11 +79,19 @@ func serveStatic(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Set content type based on file extension
-	switch filepath.Ext(path) {
+	switch filepath.Ext(urlPath) {
 	case ".css":
 		w.Header().Set("Content-Type", "text/css")
 	case ".js":
 		w.Header().Set("Content-Type", "application/javascript")
+	case ".svg":
+		w.Header().Set("Content-Type", "image/svg+xml")
+	case ".png":
+		w.Header().Set("Content-Type", "image/png")
+	case ".jpg", ".jpeg":
+		w.Header().Set("Content-Type", "image/jpeg")
+	case ".ico":
+		w.Header().Set("Content-Type", "image/x-icon")
 	default:
 		w.Header().Set("Content-Type", "text/plain")
 	}
