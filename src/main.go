@@ -12,13 +12,13 @@ import (
 var webFS embed.FS
 
 type Commit struct {
-	Hash      string    `json:"hash"`
-	Author    string    `json:"author"`
-	Email     string    `json:"email"`
-	Date      time.Time `json:"date"`
-	Message   string    `json:"message"`
-	Files     []string  `json:"files"`
-	Repo      string    `json:"repo"`
+	Hash    string    `json:"hash"`
+	Author  string    `json:"author"`
+	Email   string    `json:"email"`
+	Date    time.Time `json:"date"`
+	Message string    `json:"message"`
+	Files   []string  `json:"files"`
+	Repo    string    `json:"repo"`
 }
 
 type Repo struct {
