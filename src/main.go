@@ -29,7 +29,7 @@ type Repo struct {
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "serve":
+		case "-s", "--serve":
 			startServer()
 		case "-h", "--help", "help":
 			printUsage()
@@ -60,7 +60,7 @@ DEFAULT:
 
 EXAMPLES:
     git-timeline                  # Print commits to terminal
-    git-timeline serve            # Start web UI
+    git-timeline --serve          # Start web UI
     git-timeline --help           # Show this help
 
 DESCRIPTION:
