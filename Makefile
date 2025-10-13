@@ -1,24 +1,33 @@
+PROG 		:= git-timeline
+LDFLAGS		:= -w -s
+GOOS		?= $(shell go env GOOS)
+GOARCH		?= $(shell go env GOARCH)
+
+ifeq ($(GOOS),windows)
+    OUTPUT = $(PROG)-$(GOOS)-$(GOARCH).exe
+else
+    OUTPUT = $(PROG)-$(GOOS)-$(GOARCH)
+endif
+
+ifeq ($(GOOS),$(shell go env GOOS))
+ifeq ($(GOARCH),$(shell go env GOARCH))
+    OUTPUT = $(PROG)
+endif
+endif
+
 .PHONY: all build clean run dev install
 
 all: build
 
-BINARY_NAME=git-timeline
-
 build:
-	go build -o $(BINARY_NAME) ./src
-
-build-all:
-	GOOS=linux GOARCH=amd64 go build -o $(BINARY_NAME)-linux-amd64 ./src
-	GOOS=darwin GOARCH=amd64 go build -o $(BINARY_NAME)-darwin-amd64 ./src
-	GOOS=darwin GOARCH=arm64 go build -o $(BINARY_NAME)-darwin-arm64 ./src
-	GOOS=windows GOARCH=amd64 go build -o $(BINARY_NAME)-windows-amd64.exe ./src
+	GOOS=$(GOOS) GOARCH=$(GOARCH) CGO_ENABLED=$(CGO_ENABLED) go build -ldflags="$(LDFLAGS)" -o $(OUTPUT) ./src
 
 fmt:
 	go fmt ./...
 
 clean:
-	rm -f $(BINARY_NAME)
-	rm -f $(BINARY_NAME)-*
+	rm -f $(PROG)
+	rm -f $(PROG)-*
 
 install:
 	go install ./src
