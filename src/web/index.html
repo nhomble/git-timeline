@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>git-timeline</title>
+    <link rel="stylesheet" href="/web/styles.css">
+</head>
+<body>
+    <header>
+        <h1>git-timeline</h1>
+        <p>Timeline view of what changed across your repositories</p>
+    </header>
+
+    <div class="filters">
+        <div class="filter-group">
+            <label for="author-filter">Author:</label>
+            <select id="author-filter">
+                <option value="">All authors</option>
+            </select>
+        </div>
+
+        <div class="filter-group">
+            <label for="repo-filter">Repository:</label>
+            <select id="repo-filter">
+                <option value="">All repositories</option>
+            </select>
+        </div>
+
+        <div class="filter-group">
+            <label for="date-from">From:</label>
+            <input type="datetime-local" id="date-from">
+        </div>
+
+        <div class="filter-group">
+            <label for="date-to">To:</label>
+            <input type="datetime-local" id="date-to">
+        </div>
+
+        <div class="filter-group">
+            <input type="text" id="search" placeholder="Search commits...">
+        </div>
+    </div>
+
+    <div id="loading">Loading commits...</div>
+    <div id="timeline"></div>
+
+    <script src="/web/app.js"></script>
+</body>
+</html>
