@@ -41,6 +41,8 @@ func main() {
 		case "-h", "--help", "help":
 			printUsage()
 			os.Exit(0)
+		case "version", "--version":
+			fmt.Println(version())
 		default:
 			if strings.HasPrefix(os.Args[1], "-") {
 				printTimeline(os.Args[1:])
@@ -134,6 +136,7 @@ OPTIONS:
 COMMANDS:
     server      Serve the web UI and reload it when commits change
                 (aliases: serve, --serve, -s)
+    version     Show the version (alias: --version)
     help        Show this help message (alias: -h)
 
 SERVER OPTIONS:
