@@ -146,3 +146,31 @@ func TestGetAllReposWithPipes(t *testing.T) {
 		t.Fatalf("got %+v, want one repo at a|b", repos)
 	}
 }
+
+func TestMergeCommitListsFilesItBroughtIn(t *testing.T) {
+	dir := newRepo(t, "first")
+	commitFile := func(name string) {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		git(t, dir, "add", name)
+		git(t, dir, "commit", "-q", "-m", name)
+	}
+	git(t, dir, "branch", "-M", "main")
+	git(t, dir, "checkout", "-q", "-b", "feature")
+	commitFile("feature.txt")
+	git(t, dir, "checkout", "-q", "main")
+	commitFile("main.txt")
+	git(t, dir, "merge", "-q", "--no-ff", "-m", "merge feature", "feature")
+
+	commits, err := getRepoCommits(dir, "repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := commits[0].Message; got != "merge feature" {
+		t.Fatalf("newest commit = %q, want the merge", got)
+	}
+	if got := strings.Join(commits[0].Files, ","); got != "feature.txt" {
+		t.Errorf("files = %q, want feature.txt", got)
+	}
+}
