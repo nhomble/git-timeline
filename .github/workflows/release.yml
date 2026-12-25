@@ -36,3 +36,13 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/dist/* --verify-tag --generate-notes
+
+  homebrew:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+    - uses: nhomble/homebrew-tap/bump@main
+      with:
+        formula: git-timeline
+        tag: ${{ github.ref_name }}
+        token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
