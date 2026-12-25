@@ -10,6 +10,12 @@ class GitOops {
     init() {
         this.setupEventListeners();
 
+        const exported = document.getElementById('commits');
+        if (exported) {
+            this.showCommits(JSON.parse(exported.textContent));
+            return;
+        }
+
         // The server sends an event on connect and whenever commits change.
         const events = new EventSource('/api/events');
         events.onmessage = () => this.refresh();
@@ -22,12 +28,15 @@ class GitOops {
             if (!response.ok) {
                 throw new Error(await response.text());
             }
-            this.commits = (await response.json()) || [];
+            this.showCommits(await response.json());
         } catch (error) {
             console.error('Error loading commits:', error);
             this.showStatus(`Error loading commits: ${error.message}`);
-            return;
         }
+    }
+
+    showCommits(commits) {
+        this.commits = commits || [];
         this.showStatus('');
         this.populateFilters();
         this.applyFilters();

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -41,13 +42,47 @@ func main() {
 			printUsage()
 			os.Exit(0)
 		default:
+			if strings.HasPrefix(os.Args[1], "-") {
+				printTimeline(os.Args[1:])
+				return
+			}
 			fmt.Fprintf(os.Stderr, "Unknown command: %s\n\n", os.Args[1])
 			printUsage()
 			os.Exit(1)
 		}
 	} else {
-		enterRepo()
-		printCommits()
+		printTimeline(nil)
+	}
+}
+
+func printTimeline(args []string) {
+	var output string
+	fs := flag.NewFlagSet("git-timeline", flag.ExitOnError)
+	fs.Usage = printUsage
+	fs.StringVar(&output, "output", "text", "")
+	fs.StringVar(&output, "o", "text", "")
+	fs.Parse(args)
+
+	if fs.NArg() > 0 {
+		fmt.Fprintf(os.Stderr, "Unexpected argument: %s\n", fs.Arg(0))
+		os.Exit(1)
+	}
+	if output != "text" && output != "html" {
+		fmt.Fprintf(os.Stderr, "Unknown output format: %s (want text or html)\n", output)
+		os.Exit(1)
+	}
+
+	enterRepo()
+	commits, err := fetchCommits()
+	if err != nil {
+		log.Fatalf("Error fetching commits: %v", err)
+	}
+	if output == "text" {
+		printCommits(commits)
+		return
+	}
+	if err := writeHTML(os.Stdout, commits); err != nil {
+		log.Fatalf("Error writing HTML: %v", err)
 	}
 }
 
@@ -89,7 +124,12 @@ func printUsage() {
 	fmt.Println(`git-timeline - A timeline viewer for git repositories and submodules
 
 USAGE:
-    git-timeline [COMMAND]
+    git-timeline [-o FORMAT]
+    git-timeline COMMAND
+
+OPTIONS:
+    --output, -o  Output format: text, or html for one self-contained file
+                  (default: text)
 
 COMMANDS:
     server      Serve the web UI and reload it when commits change
@@ -106,6 +146,7 @@ DEFAULT:
 
 EXAMPLES:
     git-timeline                        # Print commits to terminal
+    git-timeline -o html > out.html     # Save the web UI as a file
     git-timeline server                 # Serve the web UI and print its URL
     git-timeline server -O              # Same, and open the browser
     git-timeline server -p 3000         # Serve on port 3000
@@ -120,12 +161,7 @@ DESCRIPTION:
     pointing to the repos you want to track.`)
 }
 
-func printCommits() {
-	commits, err := fetchCommits()
-	if err != nil {
-		log.Fatalf("Error fetching commits: %v", err)
-	}
-
+func printCommits(commits []Commit) {
 	for i := 0; i < len(commits); i++ {
 		for j := i + 1; j < len(commits); j++ {
 			if commits[i].Date.Before(commits[j].Date) {

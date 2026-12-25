@@ -141,13 +141,10 @@ func serveIndex(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	data, err := webFS.ReadFile("web/index.html")
-	if err != nil {
-		http.Error(w, "File not found", http.StatusNotFound)
-		return
-	}
 	w.Header().Set("Content-Type", "text/html")
-	w.Write(data)
+	if err := page.Execute(w, nil); err != nil {
+		log.Printf("Error rendering page: %v", err)
+	}
 }
 
 func serveStatic(w http.ResponseWriter, r *http.Request) {
