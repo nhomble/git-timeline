@@ -28,8 +28,6 @@ type Repo struct {
 }
 
 func main() {
-	chdirToRepoRoot()
-
 	port := 8080 // Default port
 
 	if len(os.Args) > 1 {
@@ -49,6 +47,7 @@ func main() {
 					os.Exit(1)
 				}
 			}
+			enterRepo()
 			startServer(port)
 		case "-h", "--help", "help":
 			printUsage()
@@ -60,7 +59,16 @@ func main() {
 		}
 	} else {
 		// Default mode: print commits to stdout
+		enterRepo()
 		printCommits()
+	}
+}
+
+// enterRepo moves to the repository root, or exits if there is no repository.
+func enterRepo() {
+	if err := chdirToRepoRoot(); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
 	}
 }
 

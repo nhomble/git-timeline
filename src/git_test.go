@@ -57,7 +57,9 @@ func TestFetchCommitsFromSubdirectory(t *testing.T) {
 	}
 	chdir(t, sub)
 
-	chdirToRepoRoot()
+	if err := chdirToRepoRoot(); err != nil {
+		t.Fatal(err)
+	}
 	commits, err := fetchCommits()
 	if err != nil {
 		t.Fatal(err)
@@ -68,6 +70,18 @@ func TestFetchCommitsFromSubdirectory(t *testing.T) {
 	}
 	if got := strings.Join(messages, ","); got != "parent,child" {
 		t.Errorf("messages = %q, want parent,child", got)
+	}
+}
+
+func TestChdirToRepoRootOutsideRepository(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
+	t.Setenv("LC_ALL", "C")
+	chdir(t, dir)
+
+	err := chdirToRepoRoot()
+	if err == nil || !strings.HasPrefix(err.Error(), "not a git repository") {
+		t.Errorf("err = %v, want git's own message", err)
 	}
 }
 

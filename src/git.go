@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -11,16 +12,24 @@ import (
 )
 
 // chdirToRepoRoot moves to the top of the current repository, because git
-// reports submodule paths relative to it. Outside a repository it does nothing.
-func chdirToRepoRoot() {
+// reports submodule paths relative to it. Outside a repository it fails.
+func chdirToRepoRoot() error {
 	output, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
-		return
+		return gitError(err)
 	}
-	root := strings.TrimRight(string(output), "\r\n")
-	if err := os.Chdir(root); err != nil {
-		log.Printf("Error changing to repository root: %v", err)
+	return os.Chdir(strings.TrimRight(string(output), "\r\n"))
+}
+
+// gitError replaces a bare "exit status 128" with what git printed to stderr.
+func gitError(err error) error {
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		if msg := strings.TrimSpace(string(exitErr.Stderr)); msg != "" {
+			return errors.New(strings.TrimPrefix(msg, "fatal: "))
+		}
 	}
+	return err
 }
 
 func fetchCommits() ([]Commit, error) {
@@ -48,15 +57,16 @@ func fetchCommits() ([]Commit, error) {
 
 	// Use git submodule foreach to iterate over submodules
 	repos, err := getAllRepos()
-	if err == nil {
-		for _, repo := range repos {
-			commits, err := getRepoCommits(repo.Path, repo.Name)
-			if err != nil {
-				log.Printf("Error getting commits for repo %s: %v", repo.Name, err)
-				continue
-			}
-			allCommits = append(allCommits, commits...)
+	if err != nil {
+		log.Printf("Error listing submodules: %v", gitError(err))
+	}
+	for _, repo := range repos {
+		commits, err := getRepoCommits(repo.Path, repo.Name)
+		if err != nil {
+			log.Printf("Error getting commits for repo %s: %v", repo.Name, err)
+			continue
 		}
+		allCommits = append(allCommits, commits...)
 	}
 
 	return allCommits, nil
