@@ -24,8 +24,14 @@ type Commit struct {
 }
 
 type Repo struct {
-	Name string
-	Path string
+	Name    string   `json:"name"`
+	Path    string   `json:"path"`
+	Remotes []Remote `json:"remotes"`
+}
+
+type Remote struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
 }
 
 func main() {
@@ -83,7 +89,7 @@ func printTimeline(args []string) {
 		printCommits(commits)
 		return
 	}
-	if err := writeHTML(os.Stdout, commits); err != nil {
+	if err := writeHTML(os.Stdout, fetchRepos(), commits); err != nil {
 		log.Fatalf("Error writing HTML: %v", err)
 	}
 }

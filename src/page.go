@@ -13,6 +13,7 @@ var page = template.Must(template.ParseFS(webFS, "web/index.html"))
 
 // export holds everything the page otherwise loads from the server.
 type export struct {
+	Repos      []Repo
 	Commits    []Commit
 	CSS        template.CSS
 	JS         template.JS
@@ -22,7 +23,7 @@ type export struct {
 
 // writeHTML writes the web UI as one self-contained file. Commit data is
 // untrusted, so the page only allows its own script to run.
-func writeHTML(w io.Writer, commits []Commit) error {
+func writeHTML(w io.Writer, repos []Repo, commits []Commit) error {
 	css, err := readAsset("web/styles.css")
 	if err != nil {
 		return err
@@ -39,6 +40,7 @@ func writeHTML(w io.Writer, commits []Commit) error {
 
 	var buf bytes.Buffer
 	err = page.Execute(&buf, export{
+		Repos:      repos,
 		Commits:    commits,
 		CSS:        template.CSS(css),
 		JS:         template.JS(js),

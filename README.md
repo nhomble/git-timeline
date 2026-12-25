@@ -12,11 +12,11 @@ as a `git` plugin, just make sure `git-timeline` is on your `$PATH`.
 The server prints its URL so you can open it in any browser or webview. Add `-O` to open your default browser.
 It only listens on `127.0.0.1` unless you pass `--bind`.
 
-The HTML file works offline and shows the commits from when it was made. It includes author emails and file paths.
+The HTML file works offline and shows the commits from when it was made. It includes author emails, file paths and remote URLs.
 
 ### tracking multiple repositories
 
 Create another tracking repository `parent` and then `git submodule add` all the child repositories you want to track. Then you can
-use `git-timeline` within `parent` to track all changes.
+use `git-timeline` within `parent` to track all changes. Run `git submodule update --remote` to bring in their latest commits.
 
 Otherwise, `git-timeline` will work on a single repository as well, although you'd probably end up using `git log --graph` in this case.

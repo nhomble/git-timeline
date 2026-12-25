@@ -32,6 +32,7 @@ type serverOptions struct {
 func startServer(opts serverOptions) error {
 	http.HandleFunc("/", serveIndex)
 	http.HandleFunc("/api/commits", getCommits)
+	http.HandleFunc("/api/repos", getRepos)
 	http.HandleFunc("/api/events", streamEvents)
 	http.HandleFunc("/web/", serveStatic)
 
@@ -99,13 +100,7 @@ func streamEvents(w http.ResponseWriter, r *http.Request) {
 }
 
 func repoState() string {
-	var repos []Repo
-	if isGitRepo(".") {
-		name, _ := getRepoName(".")
-		repos = append(repos, Repo{Name: name, Path: "."})
-	}
-	submodules, _ := getAllRepos()
-	repos = append(repos, submodules...)
+	repos, _ := listRepos()
 
 	var state strings.Builder
 	for _, repo := range repos {
@@ -187,4 +182,9 @@ func getCommits(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(commits)
+}
+
+func getRepos(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(fetchRepos())
 }
