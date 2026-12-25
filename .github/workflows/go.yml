@@ -24,7 +24,6 @@ jobs:
     - name: Format
       run: |-
         make fmt
-        # Check if the code is formatted correctly
         git diff --exit-code || (echo "Code is not formatted correctly. Please run 'make fmt' to format the code." && exit 1)
 
     - name: Upload git-timeline artifact

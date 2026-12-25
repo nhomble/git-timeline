@@ -33,7 +33,6 @@ func startServer(port int) {
 	log.Fatal(http.ListenAndServe(addr, nil))
 }
 
-// openBrowser opens the specified URL in the default browser
 func openBrowser(url string) error {
 	var cmd string
 	var args []string
@@ -45,7 +44,7 @@ func openBrowser(url string) error {
 	case "darwin":
 		cmd = "open"
 		args = []string{url}
-	default: // "linux", "freebsd", "openbsd", "netbsd"
+	default:
 		cmd = "xdg-open"
 		args = []string{url}
 	}
@@ -78,7 +77,6 @@ func serveStatic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set content type based on file extension
 	switch filepath.Ext(urlPath) {
 	case ".css":
 		w.Header().Set("Content-Type", "text/css")

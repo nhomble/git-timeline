@@ -35,12 +35,10 @@ func gitError(err error) error {
 func fetchCommits() ([]Commit, error) {
 	var allCommits []Commit
 
-	// Check if current directory is a git repo
 	if isGitRepo(".") {
 		parentRepoName, err := getRepoName(".")
 		if err != nil {
 			log.Printf("Error getting repo name: %v", err)
-			// Fallback to current directory basename
 			cwd, err := os.Getwd()
 			if err != nil {
 				return nil, fmt.Errorf("failed to get current directory: %v", err)
@@ -55,7 +53,6 @@ func fetchCommits() ([]Commit, error) {
 		allCommits = append(allCommits, commits...)
 	}
 
-	// Use git submodule foreach to iterate over submodules
 	repos, err := getAllRepos()
 	if err != nil {
 		log.Printf("Error listing submodules: %v", gitError(err))
@@ -81,8 +78,6 @@ func isGitRepo(path string) bool {
 }
 
 func getRepoName(repoPath string) (string, error) {
-	// Try to get the repository name from git
-	// First try: get the top-level directory name from git
 	cmd := exec.Command("git", "rev-parse", "--show-toplevel")
 	cmd.Dir = repoPath
 	output, err := cmd.Output()
@@ -94,7 +89,6 @@ func getRepoName(repoPath string) (string, error) {
 		}
 	}
 
-	// Fallback: use current directory basename
 	if repoName == "" {
 		if repoPath == "." {
 			cwd, err := os.Getwd()
@@ -107,7 +101,6 @@ func getRepoName(repoPath string) (string, error) {
 		}
 	}
 
-	// Get the current branch name
 	branchCmd := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
 	branchCmd.Dir = repoPath
 	branchOutput, err := branchCmd.Output()
@@ -122,8 +115,6 @@ func getRepoName(repoPath string) (string, error) {
 }
 
 func getAllRepos() ([]Repo, error) {
-	// Use git submodule foreach to get all submodules with their names and paths
-	// The command outputs the name and path of each submodule, separated by NUL
 	cmd := exec.Command("git", "submodule", "foreach", "--quiet", `printf "%s\0%s\n" "$name" "$sm_path"`)
 	output, err := cmd.Output()
 	if err != nil {
@@ -141,7 +132,6 @@ func getAllRepos() ([]Repo, error) {
 			submoduleName := parts[0]
 			submodulePath := parts[1]
 
-			// Get the branch name for this submodule
 			branchCmd := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
 			branchCmd.Dir = submodulePath
 			branchOutput, err := branchCmd.Output()
@@ -201,14 +191,13 @@ func getRepoCommits(repoPath, repoName string) ([]Commit, error) {
 			continue
 		}
 
-		// Get files changed in this commit
 		files, err := getCommitFiles(repoPath, parts[0])
 		if err != nil {
 			log.Printf("Error getting files for commit %s: %v", parts[0], err)
-			files = []string{} // Ensure it's never nil
+			files = []string{}
 		}
 		if files == nil {
-			files = []string{} // Ensure it's never nil
+			files = []string{}
 		}
 
 		commit := Commit{

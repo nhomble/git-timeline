@@ -188,10 +188,6 @@ header p {
     border: 1px solid #dee2e6;
 }
 
-.author-colors {
-    /* Generate colors dynamically in JS */
-}
-
 @media (max-width: 768px) {
     .filters {
         flex-direction: column;
