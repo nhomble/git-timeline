@@ -224,75 +224,106 @@ func hasCommits(repoPath string) bool {
 }
 
 func getRepoCommits(repoPath, repoName string) ([]Commit, error) {
-	// Separate fields with NUL, which cannot appear in names or messages
-	cmd := exec.Command("git", "log", "--pretty=format:%H%x00%an%x00%ae%x00%ad%x00%s", "--date=iso", "-n", "100")
-	cmd.Dir = repoPath
-	output, err := cmd.Output()
+	found, err := gitLog(repoPath, "-n", maxCommits)
 	if err != nil {
 		if !hasCommits(repoPath) {
 			return nil, nil
 		}
 		return nil, err
 	}
-
 	var commits []Commit
-	lines := strings.Split(string(output), "\n")
-
-	for _, line := range lines {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-
-		parts := strings.Split(line, "\x00")
-		if len(parts) < 5 {
-			continue
-		}
-
-		date, err := time.Parse("2006-01-02 15:04:05 -0700", parts[3])
-		if err != nil {
-			log.Printf("Error parsing date %s: %v", parts[3], err)
-			continue
-		}
-
-		files, err := getCommitFiles(repoPath, parts[0])
-		if err != nil {
-			log.Printf("Error getting files for commit %s: %v", parts[0], err)
-			files = []string{}
-		}
-		if files == nil {
-			files = []string{}
-		}
-
-		commit := Commit{
-			Hash:    parts[0],
-			Author:  parts[1],
-			Email:   parts[2],
-			Date:    date,
-			Message: parts[4],
-			Files:   files,
-			Repo:    repoName,
-		}
-
-		commits = append(commits, commit)
+	for _, c := range found {
+		c.Repo = repoName
+		commits = append(commits, c.Commit)
 	}
-
 	return commits, nil
 }
 
-func getCommitFiles(repoPath, hash string) ([]string, error) {
-	cmd := exec.Command("git", "show", "-z", "--first-parent", "-m", "--name-only", "--pretty=format:", hash)
+type logCommit struct {
+	Commit
+	parents   []string
+	committed time.Time
+	links     []gitlink
+}
+
+// gitlink is a change to which commit a submodule points at.
+type gitlink struct {
+	path, from, to string
+}
+
+const (
+	logFormat   = "--format=%H%x00%P%x00%an%x00%ae%x00%aI%x00%cI%x00%s"
+	logFields   = 7
+	gitlinkMode = "160000"
+)
+
+func gitLog(repoPath string, args ...string) ([]logCommit, error) {
+	// A merge is compared with its first parent, to list what it brought in.
+	args = append([]string{"-c", "log.showSignature=false", "log", "-z", "--raw", "--no-abbrev",
+		"--diff-merges=first-parent", "--ignore-submodules=none", logFormat}, args...)
+	cmd := exec.Command("git", args...)
 	cmd.Dir = repoPath
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err
 	}
+	return parseLog(strings.Split(string(output), "\x00"))
+}
 
-	var files []string
-	for _, file := range strings.Split(string(output), "\x00") {
-		if file != "" {
-			files = append(files, file)
+// parseLog reads NUL-separated output: the fields of a commit, then for each
+// file it changed ":mode mode hash hash status" and the file's path.
+func parseLog(tokens []string) ([]logCommit, error) {
+	var commits []logCommit
+	for len(tokens) > 0 {
+		token := strings.TrimPrefix(tokens[0], "\n")
+		if token == "" {
+			tokens = tokens[1:]
+			continue
+		}
+
+		if !strings.HasPrefix(token, ":") {
+			if len(tokens) < logFields {
+				return nil, errors.New("unexpected output from git log")
+			}
+			commit := logCommit{
+				Commit:  Commit{Hash: token, Author: tokens[2], Email: tokens[3], Message: tokens[6], Files: []string{}},
+				parents: strings.Fields(tokens[1]),
+			}
+			var err error
+			if commit.Date, err = time.Parse(time.RFC3339, tokens[4]); err != nil {
+				return nil, err
+			}
+			if commit.committed, err = time.Parse(time.RFC3339, tokens[5]); err != nil {
+				return nil, err
+			}
+			commits = append(commits, commit)
+			tokens = tokens[logFields:]
+			continue
+		}
+
+		change := strings.Fields(token[1:])
+		paths := 1
+		if len(change) == 5 && strings.ContainsAny(change[4][:1], "RC") {
+			paths = 2 // a rename or copy lists the old path first
+		}
+		if len(change) != 5 || len(tokens) <= paths || len(commits) == 0 {
+			return nil, errors.New("unexpected output from git log")
+		}
+		file := tokens[paths]
+		tokens = tokens[paths+1:]
+
+		commit := &commits[len(commits)-1]
+		commit.Files = append(commit.Files, file)
+		if change[0] == gitlinkMode || change[1] == gitlinkMode {
+			link := gitlink{path: file}
+			if change[0] == gitlinkMode {
+				link.from = change[2]
+			}
+			if change[1] == gitlinkMode {
+				link.to = change[3]
+			}
+			commit.links = append(commit.links, link)
 		}
 	}
-
-	return files, nil
+	return commits, nil
 }

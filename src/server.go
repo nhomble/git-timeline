@@ -174,14 +174,14 @@ func serveStatic(w http.ResponseWriter, r *http.Request) {
 }
 
 func getCommits(w http.ResponseWriter, r *http.Request) {
-	commits, err := fetchCommits()
+	entries, err := fetchTimeline()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(commits)
+	json.NewEncoder(w).Encode(entries)
 }
 
 func getRepos(w http.ResponseWriter, r *http.Request) {

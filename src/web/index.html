@@ -16,6 +16,11 @@
 <body>
     <header>
         <h1 id="range">git-timeline</h1>
+        <fieldset id="views" aria-label="View">
+            <label><input type="radio" name="view" value="landed" autocomplete="off" checked>Landed</label>
+            <label><input type="radio" name="view" value="bumps" autocomplete="off">Submodule bumps</label>
+            <label><input type="radio" name="view" value="commits" autocomplete="off">All commits</label>
+        </fieldset>
         <div id="repos"></div>
     </header>
 
@@ -45,6 +50,7 @@
             <div id="bar">
                 <button type="button" id="toggle" aria-controls="filters">Hide filters</button>
                 <output id="count"></output>
+                <span id="about"></span>
                 <button type="button" id="clear" hidden>Clear filters</button>
                 <span id="loading" role="status">Loading commits...</span>
             </div>
@@ -54,7 +60,7 @@
 
     {{- with .}}
     <script type="application/json" id="repos-data">{{.Repos}}</script>
-    <script type="application/json" id="commits">{{.Commits}}</script>
+    <script type="application/json" id="commits">{{.Entries}}</script>
     <script>{{.JS}}</script>
     {{- else}}
     <script src="/web/app.js"></script>

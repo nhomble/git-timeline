@@ -175,7 +175,7 @@ func TestMergeCommitListsFilesItBroughtIn(t *testing.T) {
 	}
 }
 
-func TestGetCommitFilesKeepsNamesIntact(t *testing.T) {
+func TestFilesKeepNamesIntact(t *testing.T) {
 	dir := newRepo(t)
 	want := []string{" leading space.txt", `say "hi".txt`, "日本.txt"}
 	for _, name := range want {
@@ -186,10 +186,11 @@ func TestGetCommitFilesKeepsNamesIntact(t *testing.T) {
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "files")
 
-	got, err := getCommitFiles(dir, "HEAD")
+	commits, err := getRepoCommits(dir, "repo")
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := commits[0].Files
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("files = %q, want %q", got, want)
 	}

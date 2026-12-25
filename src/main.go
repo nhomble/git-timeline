@@ -81,15 +81,19 @@ func printTimeline(args []string) {
 	}
 
 	enterRepo()
-	commits, err := fetchCommits()
-	if err != nil {
-		log.Fatalf("Error fetching commits: %v", err)
-	}
 	if output == "text" {
+		commits, err := fetchCommits()
+		if err != nil {
+			log.Fatalf("Error fetching commits: %v", err)
+		}
 		printCommits(commits)
 		return
 	}
-	if err := writeHTML(os.Stdout, fetchRepos(), commits); err != nil {
+	entries, err := fetchTimeline()
+	if err != nil {
+		log.Fatalf("Error fetching commits: %v", err)
+	}
+	if err := writeHTML(os.Stdout, fetchRepos(), entries); err != nil {
 		log.Fatalf("Error writing HTML: %v", err)
 	}
 }

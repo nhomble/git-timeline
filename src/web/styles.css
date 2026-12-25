@@ -59,6 +59,37 @@ h1 {
     line-height: 1.25;
 }
 
+#views {
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    margin: 0 0 0.875rem;
+    border: 1.5px solid var(--ink);
+}
+
+#views label {
+    position: relative;
+    padding: 0.25rem 0.75rem;
+    cursor: pointer;
+}
+
+#views label + label {
+    border-left: 1.5px solid var(--ink);
+}
+
+#views input {
+    position: absolute;
+    inset: 0;
+    appearance: none;
+    cursor: pointer;
+}
+
+#views label:has(:checked) {
+    color: var(--head);
+    background: var(--ink);
+    font-weight: 700;
+}
+
 #repos {
     max-height: 13rem;
     overflow: auto;
@@ -199,6 +230,10 @@ legend {
     font-weight: 700;
 }
 
+#about {
+    color: var(--faint);
+}
+
 #loading {
     color: var(--accent);
 }
@@ -280,12 +315,19 @@ summary:focus-visible {
 .stop {
     position: absolute;
     top: 12px;
-    left: var(--x);
     width: 14px;
     height: 14px;
     border: 3px solid var(--repo);
     border-radius: 50%;
     background: var(--sheet);
+}
+
+/* Joins the stops of a bump that moved submodules. */
+.link {
+    position: absolute;
+    top: 17px;
+    height: 4px;
+    background: var(--ink);
 }
 
 [open] .stop {
@@ -311,8 +353,9 @@ summary:focus-visible {
     white-space: nowrap;
 }
 
-.meta .repo {
+.meta .moved {
     grid-column: 4;
+    white-space: normal;
 }
 
 .author {
@@ -330,11 +373,15 @@ summary:focus-visible {
     color: var(--faint);
 }
 
-.files {
+.detail {
     margin-left: calc(12.75rem + var(--lanes));
     padding: 0 1.75rem 0.75rem 0;
-    list-style: none;
     overflow-wrap: anywhere;
+}
+
+.detail ul {
+    margin-bottom: 0.5rem;
+    list-style: none;
 }
 
 @container (max-width: 960px) {
@@ -382,7 +429,7 @@ summary:focus-visible {
         visibility: visible;
     }
 
-    .files {
+    .detail {
         margin-left: calc(1.75rem + var(--lanes));
         padding-right: 1rem;
     }
