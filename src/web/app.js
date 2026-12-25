@@ -352,7 +352,8 @@ class Timeline {
     }
 
     // Undoes everything that landed later in a single commit, so that the
-    // rollback itself is easy to undo.
+    // rollback itself is easy to undo. Stops if anything is staged, because that
+    // would become part of the commit.
     renderRollback(commit) {
         const later = this.landedAfter(commit);
         if (later.length === 0) {
@@ -367,7 +368,7 @@ class Timeline {
         const quoted = /^[\w./-]+$/.test(path) ? path : `'${path.replace(/'/g, `'\\''`)}'`;
         const git = path === '.' ? 'git' : `git -C ${quoted}`;
         const hash = commit.hash.slice(0, 12);
-        const command = `${git} revert -n -m 1 $(${git} rev-list --first-parent ${hash}..HEAD) && ${git} commit -m "Roll back to ${hash}"`;
+        const command = `${git} diff --cached --stat --exit-code && ${git} revert -n -m 1 $(${git} rev-list --first-parent ${hash}..HEAD) && ${git} commit -m "Roll back to ${hash}"`;
         return `${undoes}<code class="command">${this.escapeHtml(command)}</code>`;
     }
 
