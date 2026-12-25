@@ -20,7 +20,6 @@ class GitOops {
             this.commits = await response.json();
             this.filteredCommits = [...this.commits];
 
-            // Sort by date (newest first)
             this.filteredCommits.sort((a, b) => new Date(b.date) - new Date(a.date));
         } catch (error) {
             console.error('Error loading commits:', error);
@@ -29,7 +28,6 @@ class GitOops {
     }
 
     setupEventListeners() {
-        // Real-time filtering
         document.getElementById('author-filter').addEventListener('change', () => this.applyFilters());
         document.getElementById('repo-filter').addEventListener('change', () => this.applyFilters());
         document.getElementById('date-from').addEventListener('change', () => this.applyFilters());
@@ -38,7 +36,6 @@ class GitOops {
     }
 
     populateFilters() {
-        // Populate author filter with emails
         const authors = [...new Set(this.commits.map(c => `${c.author} <${c.email}>`))].sort();
         const authorSelect = document.getElementById('author-filter');
 
@@ -49,7 +46,6 @@ class GitOops {
             authorSelect.appendChild(option);
         });
 
-        // Populate repository filter
         const repos = [...new Set(this.commits.map(c => c.repo))].sort();
         const repoSelect = document.getElementById('repo-filter');
 
@@ -69,7 +65,6 @@ class GitOops {
         const searchQuery = document.getElementById('search').value.toLowerCase();
 
         this.filteredCommits = this.commits.filter(commit => {
-            // Author filter (exact match on "Name <email>" format)
             if (authorFilter) {
                 const commitAuthor = `${commit.author} <${commit.email}>`;
                 if (commitAuthor !== authorFilter) {
@@ -77,12 +72,10 @@ class GitOops {
                 }
             }
 
-            // Repository filter
             if (repoFilter && commit.repo !== repoFilter) {
                 return false;
             }
 
-            // Date range filter (custom timestamps)
             const commitDate = new Date(commit.date);
 
             if (dateFrom) {
@@ -95,7 +88,6 @@ class GitOops {
                 if (commitDate > toDate) return false;
             }
 
-            // Search query (searches message and files)
             if (searchQuery) {
                 const searchableText = [
                     commit.message,
@@ -112,7 +104,6 @@ class GitOops {
             return true;
         });
 
-        // Sort filtered results
         this.filteredCommits.sort((a, b) => new Date(b.date) - new Date(a.date));
         this.renderTimeline();
     }
@@ -143,7 +134,6 @@ class GitOops {
 
         timeline.innerHTML = commits.map(commit => this.renderCommit(commit)).join('');
 
-        // Add click handlers for expanding file lists
         document.querySelectorAll('.commit-header').forEach(header => {
             header.addEventListener('click', (e) => {
                 const filesDiv = header.parentElement.querySelector('.commit-files');
@@ -211,7 +201,6 @@ class GitOops {
     }
 }
 
-// Initialize the app when the page loads
 document.addEventListener('DOMContentLoaded', () => {
     new GitOops();
 });

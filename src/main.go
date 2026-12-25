@@ -28,12 +28,11 @@ type Repo struct {
 }
 
 func main() {
-	port := 8080 // Default port
+	port := 8080
 
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "-s", "--serve":
-			// Check for --port flag
 			if len(os.Args) > 2 && (os.Args[2] == "--port" || os.Args[2] == "-p") {
 				if len(os.Args) > 3 {
 					if p, err := strconv.Atoi(os.Args[3]); err == nil && p > 0 && p < 65536 {
@@ -58,13 +57,11 @@ func main() {
 			os.Exit(1)
 		}
 	} else {
-		// Default mode: print commits to stdout
 		enterRepo()
 		printCommits()
 	}
 }
 
-// enterRepo moves to the repository root, or exits if there is no repository.
 func enterRepo() {
 	if err := chdirToRepoRoot(); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)

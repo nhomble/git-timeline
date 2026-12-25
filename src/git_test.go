@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// git runs a git command in dir, isolated from the user's configuration.
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	args = append([]string{
@@ -24,7 +23,6 @@ func git(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// newRepo creates a repository with one empty commit per message.
 func newRepo(t *testing.T, messages ...string) string {
 	t.Helper()
 	dir := t.TempDir()
