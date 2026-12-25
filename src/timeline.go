@@ -11,8 +11,7 @@ const maxCommits = "100"
 
 // The views that an entry can appear in.
 const (
-	viewLanded  = "landed"  // commits made on the branch itself, such as merges
-	viewBumps   = "bumps"   // landed commits that moved a submodule
+	viewMain    = "main"    // commits made on the branch itself, such as merges
 	viewCommits = "commits" // every commit, like git log
 )
 
@@ -77,13 +76,11 @@ func getRepoEntries(repo Repo, repos []Repo) ([]Entry, error) {
 	var entries []Entry
 	index := map[string]int{}
 	for _, c := range landed {
-		entry := newEntry(c, repo.Name, viewLanded)
+		entry := newEntry(c, repo.Name, viewMain)
 		if len(c.parents) > 1 {
 			entry.Merged = getChanges(repo.Path, false, append(c.parents[1:], "--not", c.parents[0])...)
 		}
-		if entry.Bumps = getBumps(repo, repos, c.links); len(entry.Bumps) > 0 {
-			entry.Views = append(entry.Views, viewBumps)
-		}
+		entry.Bumps = getBumps(repo, repos, c.links)
 		index[c.Hash] = len(entries)
 		entries = append(entries, entry)
 	}

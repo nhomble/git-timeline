@@ -8,14 +8,9 @@ const REPO_COLORS = [
     'light-dark(#00757a, #3fd0d0)',
     'light-dark(#7a3b9c, #cf98f0)'
 ];
-const LANE_WIDTH = 20;
-const MAX_LANES = 8;
-const STOP_CENTER = 19;
-
 const VIEWS = {
-    landed: 'Merges and direct commits, by when they reached the branch',
-    bumps: 'When the parent moved a submodule to another commit',
-    commits: 'Every commit, by when it was written'
+    commits: 'Every commit, by when it was written',
+    main: 'What landed on the branch, and when. Open a change to see how to revert it'
 };
 
 const $ = id => document.getElementById(id);
@@ -24,11 +19,11 @@ class Timeline {
     constructor() {
         this.entries = [];
         this.commits = [];
-        this.view = 'landed';
+        this.view = 'commits';
         this.repos = [];
         this.expanded = new Set();
         this.groups = {
-            repo: { element: $('repo-filter'), selected: new Set(), values: c => this.reposOf(c) },
+            repo: { element: $('repo-filter'), selected: new Set(), values: c => [c.repo] },
             author: { element: $('author-filter'), selected: new Set(), values: c => [`${c.author} <${c.email}>`] }
         };
         this.setupEventListeners();
@@ -66,10 +61,8 @@ class Timeline {
         this.colors = new Map(this.repos.map((repo, i) => [repo.name, REPO_COLORS[i % REPO_COLORS.length]]));
         this.showStatus('');
 
-        const hasBumps = this.entries.some(entry => entry.views.includes('bumps'));
-        document.querySelector('[name=view][value=bumps]').parentElement.hidden = !hasBumps;
         const wanted = location.hash.slice(1);
-        this.setView(wanted in VIEWS && (wanted !== 'bumps' || hasBumps) ? wanted : 'landed');
+        this.setView(wanted in VIEWS ? wanted : 'commits');
     }
 
     setView(view) {
@@ -86,12 +79,6 @@ class Timeline {
 
     dateOf(entry) {
         return new Date(this.view === 'commits' ? entry.date : entry.landed);
-    }
-
-    // A bump belongs to the parent and to every submodule it moved.
-    reposOf(entry) {
-        const bumped = this.view === 'bumps' ? entry.bumps.map(bump => bump.repo) : [];
-        return [entry.repo, ...bumped];
     }
 
     showStatus(text) {
@@ -233,7 +220,7 @@ class Timeline {
 
         const shown = found.filter(commit => groups.every(group => allows(group, commit)));
         const total = this.commits.length;
-        const noun = { landed: 'change', bumps: 'bump', commits: 'commit' }[this.view];
+        const noun = this.view === 'main' ? 'change' : 'commit';
         $('count').textContent = shown.length === total
             ? this.plural(total, noun)
             : `${shown.length} of ${this.plural(total, noun)}`;
@@ -247,53 +234,102 @@ class Timeline {
             return;
         }
 
-        const names = this.repos.map(repo => repo.name).filter(name => commits.some(c => this.reposOf(c).includes(name)));
-        const lanes = names.length <= MAX_LANES ? names : [];
-        const spans = lanes.map(name => ({
-            first: commits.findIndex(c => this.reposOf(c).includes(name)),
-            last: commits.findLastIndex(c => this.reposOf(c).includes(name)),
-            color: this.colors.get(name)
-        }));
-
-        $('timeline').style.setProperty('--lanes', `${Math.max(lanes.length, 1) * LANE_WIDTH}px`);
-        $('timeline').style.setProperty('--repo-column', this.repos.length > 1 ? '11rem' : '0px');
-        $('timeline').innerHTML = commits.map((commit, i) => {
-            const sameDay = i > 0 && this.formatDay(this.dateOf(commits[i - 1])) === this.formatDay(this.dateOf(commit));
-            const lines = spans.map(({ first, last, color }, lane) => {
-                if (i < first || i > last || first === last) {
-                    return null;
-                }
-                const top = i === first ? STOP_CENTER : 0;
-                const height = i === last ? `${STOP_CENTER}px` : '100%';
-                return `linear-gradient(${color}, ${color}) ${lane * LANE_WIDTH + 8}px ${top}px / 4px ${height} no-repeat`;
-            }).filter(Boolean).join(', ');
-            return this.renderCommit(commit, sameDay, lines, lanes);
-        }).join('');
+        const tracks = this.repos.map(repo => repo.name).filter(name => commits.some(c => c.repo === name));
+        $('timeline').innerHTML = this.view === 'main' && tracks.length > 1
+            ? this.renderTracks(commits, tracks)
+            : this.renderRows(commits);
     }
 
-    renderStops(commit, lanes) {
-        const stops = lanes.length ? this.reposOf(commit) : [commit.repo];
-        const x = name => Math.max(lanes.indexOf(name), 0) * LANE_WIDTH + 3;
-        const all = stops.map(x);
-        const left = Math.min(...all);
-        const link = stops.length > 1
-            ? `<span class="link" style="left: ${left + 7}px; width: ${Math.max(...all) - left}px"></span>`
-            : '';
-        return link + stops.map(name =>
-            `<span class="stop" style="--repo: ${this.colors.get(name)}; left: ${x(name)}px"></span>`).join('');
+    renderRows(commits) {
+        const single = this.repos.length < 2;
+        return `<div class="rows ${single ? 'single' : ''}">${commits.map((commit, i) => {
+            const day = this.formatDay(this.dateOf(commit));
+            const sameDay = i > 0 && this.formatDay(this.dateOf(commits[i - 1])) === day;
+            return this.renderDetails(commit, 'row', `
+                <span class="when ${sameDay ? 'same-day' : ''}">
+                    <span class="day">${day}</span>
+                    ${this.renderTime(commit)}
+                </span>
+                ${this.renderMessage(commit)}
+                <span class="meta">
+                    ${single ? '' : `<span class="repo">${this.escapeHtml(commit.repo)}</span>`}
+                    <span class="author">${this.escapeHtml(commit.author)}</span>
+                    <span class="hash">${commit.hash.slice(0, 8)}</span>
+                </span>
+            `);
+        }).join('')}</div>`;
     }
 
-    renderRepoCell(commit) {
-        if (this.repos.length < 2) {
-            return '';
+    // One column per repository and one row per day, so that changes made around
+    // the same time are next to each other.
+    renderTracks(commits, tracks) {
+        const days = new Map();
+        commits.forEach(commit => {
+            const day = this.formatDay(this.dateOf(commit));
+            days.set(day, [...(days.get(day) || []), commit]);
+        });
+        const name = track => `<span class="repo" style="--repo: ${this.colors.get(track)}">${this.escapeHtml(track)}</span>`;
+
+        return `<div class="tracks" style="--tracks: ${tracks.length}">
+            <div class="track-name"></div>
+            ${tracks.map(track => `<div class="track-name">${name(track)}</div>`).join('')}
+            ${[...days].map(([day, dayCommits]) => `
+                <div class="day">${day}</div>
+                ${tracks.map(track => {
+                    const changes = dayCommits.filter(commit => commit.repo === track);
+                    return `<div class="cell ${changes.length ? '' : 'none'}">
+                        ${name(track)}
+                        ${changes.map(commit => this.renderDetails(commit, 'change', `
+                            ${this.renderMessage(commit)}
+                            <span class="meta">
+                                ${this.renderTime(commit)}
+                                <span class="author">${this.escapeHtml(commit.author)}</span>
+                                <span class="hash">${commit.hash.slice(0, 8)}</span>
+                            </span>
+                        `)).join('')}
+                    </div>`;
+                }).join('')}
+            `).join('')}
+        </div>`;
+    }
+
+    renderDetails(commit, type, summary) {
+        const key = `${commit.repo} ${commit.hash}`;
+        return `
+            <details class="${type}" data-key="${this.escapeHtml(key)}" style="--repo: ${this.colors.get(commit.repo)}"
+                ${this.expanded.has(key) ? 'open' : ''}>
+                <summary>${summary}</summary>
+                <div class="detail">${this.renderDetail(commit)}</div>
+            </details>
+        `;
+    }
+
+    renderTime(commit) {
+        const date = this.dateOf(commit);
+        const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+        return `<time title="${date.toLocaleString()}">${time}</time>`;
+    }
+
+    renderMessage(commit) {
+        const notes = [];
+        if (this.view === 'main') {
+            if (commit.merged) {
+                notes.push(this.plural(commit.merged.length, 'commit'));
+            }
+            (commit.bumps || []).forEach(({ repo, from, rolledBack, changes }) => {
+                const moved = !from ? 'added' : rolledBack ? 'rolled back' : `+${changes.length || '?'}`;
+                notes.push(`${this.withoutBranch(repo)} ${moved}`);
+            });
         }
-        const labels = this.view === 'bumps'
-            ? commit.bumps.map(({ repo, from, rolledBack, changes }) => [repo, !from ? 'added' : rolledBack ? 'rolled back' : `+${changes.length || '?'}`])
-            : [[commit.repo, '']];
-        return `<span class="moved">${labels.map(([name, note]) => {
-            const label = note ? `${this.withoutBranch(name)} ${note}` : name;
-            return `<span class="repo" style="--repo: ${this.colors.get(name)}" title="${this.escapeHtml(name)}">${this.escapeHtml(label)}</span>`;
-        }).join(' ')}</span>`;
+        const note = notes.length ? ` <span class="note">${this.escapeHtml(notes.join(', '))}</span>` : '';
+        return `<span class="message">${this.escapeHtml(commit.message)}${note}</span>`;
+    }
+
+    // A merge is reverted as a whole, relative to the branch it was merged into.
+    revertCommand(commit) {
+        const { path } = this.repos.find(repo => repo.name === commit.repo);
+        const quoted = /^[\w./-]+$/.test(path) ? path : `'${path.replace(/'/g, `'\\''`)}'`;
+        return `git ${path === '.' ? '' : `-C ${quoted} `}revert ${commit.merged ? '-m 1 ' : ''}${commit.hash.slice(0, 12)}`;
     }
 
     renderChanges(changes, note) {
@@ -307,72 +343,32 @@ class Timeline {
     }
 
     renderDetail(commit) {
-        if (this.view === 'bumps') {
-            return commit.bumps.map(({ repo, from, to, rolledBack, changes }) => {
-                const range = [from, to].filter(Boolean).map(hash => hash.slice(0, 8)).join(' → ');
-                const note = c => {
-                    const landed = `landed ${this.formatDay(c.date)}`;
-                    const waited = this.dateOf(commit) - new Date(c.date);
-                    return rolledBack || waited < 0 ? landed : `${landed}, picked up ${this.formatWait(waited)}`;
-                };
-                return `
-                    <p><span class="repo" style="--repo: ${this.colors.get(repo)}">${this.escapeHtml(this.withoutBranch(repo))}</span>
-                        <span class="range">${range}</span>${rolledBack ? ' rolled back, removing:' : ''}</p>
-                    ${changes.length ? this.renderChanges(changes, note) : '<p>These commits are not in the local submodule.</p>'}
-                `;
-            }).join('');
+        const files = (commit.files || []).map(file => `<li>${this.escapeHtml(file)}</li>`).join('');
+        const fileList = `<ul class="files">${files || '<li>No files changed</li>'}</ul>`;
+        if (this.view !== 'main') {
+            return fileList;
         }
 
-        const merged = this.view === 'landed' && commit.merged
+        const merged = commit.merged
             ? this.renderChanges(commit.merged, c => `written ${this.formatDay(c.date)}`)
             : '';
-        const files = (commit.files || []).map(file => `<li>${this.escapeHtml(file)}</li>`).join('');
-        return `${merged}<ul class="files">${files || '<li>No files changed</li>'}</ul>`;
-    }
-
-    renderCommit(commit, sameDay, lines, lanes) {
-        const date = this.dateOf(commit);
-        const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-        const key = `${commit.repo} ${commit.hash}`;
-        const merged = this.view === 'landed' && commit.merged
-            ? ` <span class="author">${this.plural(commit.merged.length, 'commit')}</span>`
-            : '';
-
-        return `
-            <details data-key="${this.escapeHtml(key)}" class="${sameDay ? 'same-day' : ''}"
-                style="--repo: ${this.colors.get(commit.repo)}" ${this.expanded.has(key) ? 'open' : ''}>
-                <summary>
-                    <span class="when">
-                        <span class="day">${this.formatDay(date)}</span>
-                        <time title="${date.toLocaleString()}">${time}</time>
-                    </span>
-                    <span class="lanes" style="background: ${lines || 'none'}">
-                        ${this.renderStops(commit, lanes)}
-                    </span>
-                    <span class="message">${this.escapeHtml(commit.message)}${merged}</span>
-                    <span class="meta">
-                        ${this.renderRepoCell(commit)}
-                        <span class="author">${this.escapeHtml(commit.author)}</span>
-                        <span class="hash">${commit.hash.slice(0, 8)}</span>
-                    </span>
-                </summary>
-                <div class="detail">${this.renderDetail(commit)}</div>
-            </details>
-        `;
+        const bumps = (commit.bumps || []).map(({ repo, from, to, rolledBack, changes }) => {
+            const range = [from, to].filter(Boolean).map(hash => hash.slice(0, 8)).join(' → ');
+            return `
+                <p><span class="repo" style="--repo: ${this.colors.get(repo)}">${this.escapeHtml(this.withoutBranch(repo))}</span>
+                    <span class="range">${range}</span>${rolledBack ? ' rolled back, removing:' : ''}</p>
+                ${changes.length
+                    ? this.renderChanges(changes, c => `landed ${this.formatDay(c.date)}`)
+                    : '<p>These commits are not in the local submodule.</p>'}
+            `;
+        }).join('');
+        return `<code class="revert">${this.escapeHtml(this.revertCommand(commit))}</code>${merged}${bumps}${fileList}`;
     }
 
     formatDay(value, withYear = false) {
         const date = new Date(value);
         const year = withYear || date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : { weekday: 'short' };
         return date.toLocaleDateString([], { day: 'numeric', month: 'short', ...year });
-    }
-
-    formatWait(ms) {
-        const hours = Math.floor(ms / 3600000);
-        if (hours < 1) {
-            return 'within the hour';
-        }
-        return hours < 48 ? `${this.plural(hours, 'hour')} later` : `${Math.floor(hours / 24)} days later`;
     }
 
     withoutBranch(name) {

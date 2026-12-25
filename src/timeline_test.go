@@ -46,7 +46,7 @@ func TestMergeLandsAsOneEntry(t *testing.T) {
 	if got := len(inView(entries, viewCommits)); got != 4 {
 		t.Errorf("got %d commits, want 4", got)
 	}
-	landed := inView(entries, viewLanded)
+	landed := inView(entries, viewMain)
 	if len(landed) != 2 || landed[0].Message != "merge feature" {
 		t.Fatalf("landed = %+v, want the merge and the first commit", landed)
 	}
@@ -82,7 +82,12 @@ func TestBumpsListSubmoduleChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bumps := inView(entries, viewBumps)
+	var bumps []Entry
+	for _, entry := range entries {
+		if len(entry.Bumps) > 0 {
+			bumps = append(bumps, entry)
+		}
+	}
 	if len(bumps) != 3 {
 		t.Fatalf("got %d bumps, want 3: %+v", len(bumps), bumps)
 	}

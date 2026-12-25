@@ -260,17 +260,7 @@ button:hover {
     padding: 2.5rem 1.75rem;
 }
 
-details {
-    position: relative;
-    border-bottom: 1px solid var(--rule);
-}
-
 summary {
-    display: grid;
-    grid-template-columns: 9rem var(--lanes) minmax(0, 1fr) var(--repo-column) 8rem 4.5rem;
-    gap: 0 1rem;
-    align-items: baseline;
-    padding: 0.5rem 1.75rem;
     cursor: pointer;
     list-style: none;
 }
@@ -279,13 +269,75 @@ summary::-webkit-details-marker {
     display: none;
 }
 
+summary:focus-visible {
+    outline-offset: -2px;
+}
+
 summary:hover,
 [open] {
     background: var(--tint);
 }
 
-summary:focus-visible {
-    outline-offset: -2px;
+time,
+.author,
+.hash,
+.note {
+    color: var(--faint);
+}
+
+.message,
+.detail {
+    overflow-wrap: anywhere;
+}
+
+[open] > summary .message {
+    font-weight: 700;
+}
+
+.note {
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+
+.day {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.detail ul {
+    margin-bottom: 0.5rem;
+    list-style: none;
+}
+
+.revert {
+    display: block;
+    width: fit-content;
+    margin: 0.125rem 0 0.625rem;
+    padding: 0.25rem 0.5rem;
+    border: 1.5px solid var(--ink);
+    font: 0.75rem var(--mono);
+    user-select: all;
+}
+
+/* One commit per line */
+.row {
+    border-bottom: 1px solid var(--rule);
+}
+
+.row > summary {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr) 10rem 8rem 4.5rem;
+    gap: 0 1.25rem;
+    align-items: baseline;
+    padding: 0.5rem 1.75rem;
+}
+
+.single .row > summary {
+    grid-template-columns: 9rem minmax(0, 1fr) 8rem 4.5rem;
+}
+
+.row .detail {
+    padding: 0 1.75rem 0.5rem 12rem;
 }
 
 .when {
@@ -295,102 +347,83 @@ summary:focus-visible {
     white-space: nowrap;
 }
 
-.day {
-    font-weight: 700;
-}
-
 .same-day .day {
     visibility: hidden;
 }
 
-.lanes {
-    position: absolute;
-    top: 0;
-    bottom: -2px;
-    left: 11.75rem;
-    width: var(--lanes);
-    pointer-events: none;
-}
-
-.stop {
-    position: absolute;
-    top: 12px;
-    width: 14px;
-    height: 14px;
-    border: 3px solid var(--repo);
-    border-radius: 50%;
-    background: var(--sheet);
-}
-
-/* Joins the stops of a bump that moved submodules. */
-.link {
-    position: absolute;
-    top: 17px;
-    height: 4px;
-    background: var(--ink);
-}
-
-[open] .stop {
-    background: var(--repo);
-}
-
-.message {
-    grid-column: 3;
-    overflow-wrap: anywhere;
-}
-
-[open] .message {
-    font-weight: 700;
-}
-
-.meta {
+.row .meta {
     display: contents;
 }
 
-.meta > * {
+.row .meta > * {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.meta .moved {
-    grid-column: 4;
-    white-space: normal;
-}
-
-.author {
-    grid-column: 5;
-}
-
-.hash {
-    grid-column: 6;
+.row .hash {
     text-align: right;
 }
 
-.when time,
-.author,
-.hash {
-    color: var(--faint);
+/* One column per repository */
+.tracks {
+    display: grid;
+    grid-template-columns: 7.5rem repeat(var(--tracks), minmax(15rem, 1fr));
+    max-height: calc(100vh - 2.75rem);
+    overflow: auto;
 }
 
-.detail {
-    margin-left: calc(12.75rem + var(--lanes));
-    padding: 0 1.75rem 0.75rem 0;
-    overflow-wrap: anywhere;
+.track-name {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1.5px solid var(--ink);
+    background: var(--sheet);
 }
 
-.detail ul {
-    margin-bottom: 0.5rem;
-    list-style: none;
+.tracks > .day {
+    padding: 0.5rem 0.75rem 0.5rem 1.75rem;
+    border-bottom: 1px solid var(--rule);
 }
 
-@container (max-width: 960px) {
-    summary {
-        grid-template-columns: 9rem var(--lanes) minmax(0, 1fr);
+.cell {
+    border-bottom: 1px solid var(--rule);
+    border-left: 1px solid var(--rule);
+}
+
+.cell > .repo {
+    display: none;
+}
+
+.change > summary,
+.change .detail {
+    padding: 0.5rem 0.75rem;
+}
+
+.change .detail {
+    padding-top: 0;
+}
+
+.change .message {
+    display: block;
+}
+
+.change .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    font-size: 0.8125rem;
+}
+
+@container (max-width: 800px) {
+    .row > summary,
+    .single .row > summary {
+        grid-template-columns: 9rem minmax(0, 1fr);
     }
 
-    .meta {
-        grid-column: 3;
+    .row .meta {
+        grid-column: 2;
         display: flex;
         flex-wrap: wrap;
         gap: 0 1rem;
@@ -399,20 +432,15 @@ summary:focus-visible {
 }
 
 @container (max-width: 600px) {
-    summary {
-        grid-template-columns: var(--lanes) minmax(0, 1fr);
-        gap: 0 0.75rem;
+    .row > summary,
+    .single .row > summary {
+        grid-template-columns: minmax(0, 1fr);
         padding-inline: 1rem;
     }
 
-    .lanes {
-        left: 1rem;
-    }
-
-    .message,
-    .meta,
+    .row .meta,
     .when {
-        grid-column: 2;
+        grid-column: 1;
     }
 
     .message {
@@ -429,9 +457,33 @@ summary:focus-visible {
         visibility: visible;
     }
 
-    .detail {
-        margin-left: calc(1.75rem + var(--lanes));
-        padding-right: 1rem;
+    .row .detail {
+        padding: 0 1rem 0.5rem;
+    }
+
+    .tracks {
+        display: block;
+        max-height: none;
+    }
+
+    .track-name,
+    .cell.none {
+        display: none;
+    }
+
+    .tracks > .day {
+        padding: 1rem 1rem 0.25rem;
+        border-bottom: 1.5px solid var(--ink);
+    }
+
+    .cell {
+        padding: 0.5rem 0.25rem;
+        border-left: 0;
+    }
+
+    .cell > .repo {
+        display: block;
+        padding: 0 0.75rem;
     }
 }
 
