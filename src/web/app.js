@@ -3,28 +3,40 @@ class GitOops {
         this.commits = [];
         this.filteredCommits = [];
         this.authorColors = new Map();
+        this.expanded = new Set();
         this.init();
     }
 
-    async init() {
-        await this.loadCommits();
+    init() {
         this.setupEventListeners();
-        this.populateFilters();
-        this.renderTimeline();
-        document.getElementById('loading').style.display = 'none';
+
+        // The server sends an event on connect and whenever commits change.
+        const events = new EventSource('/api/events');
+        events.onmessage = () => this.refresh();
+        events.onerror = () => this.showStatus('Disconnected from git-timeline server. Reconnecting...');
     }
 
-    async loadCommits() {
+    async refresh() {
         try {
             const response = await fetch('/api/commits');
-            this.commits = await response.json();
-            this.filteredCommits = [...this.commits];
-
-            this.filteredCommits.sort((a, b) => new Date(b.date) - new Date(a.date));
+            if (!response.ok) {
+                throw new Error(await response.text());
+            }
+            this.commits = (await response.json()) || [];
         } catch (error) {
             console.error('Error loading commits:', error);
-            document.getElementById('loading').innerHTML = 'Error loading commits. Make sure you\'re in a git repository.';
+            this.showStatus(`Error loading commits: ${error.message}`);
+            return;
         }
+        this.showStatus('');
+        this.populateFilters();
+        this.applyFilters();
+    }
+
+    showStatus(text) {
+        const status = document.getElementById('loading');
+        status.textContent = text;
+        status.style.display = text ? '' : 'none';
     }
 
     setupEventListeners() {
@@ -37,24 +49,17 @@ class GitOops {
 
     populateFilters() {
         const authors = [...new Set(this.commits.map(c => `${c.author} <${c.email}>`))].sort();
-        const authorSelect = document.getElementById('author-filter');
-
-        authors.forEach(author => {
-            const option = document.createElement('option');
-            option.value = author;
-            option.textContent = author;
-            authorSelect.appendChild(option);
-        });
+        this.setOptions(document.getElementById('author-filter'), authors);
 
         const repos = [...new Set(this.commits.map(c => c.repo))].sort();
-        const repoSelect = document.getElementById('repo-filter');
+        this.setOptions(document.getElementById('repo-filter'), repos);
+    }
 
-        repos.forEach(repo => {
-            const option = document.createElement('option');
-            option.value = repo;
-            option.textContent = repo;
-            repoSelect.appendChild(option);
-        });
+    setOptions(select, values) {
+        const selected = select.value;
+        select.length = 1;
+        values.forEach(value => select.add(new Option(value, value)));
+        select.value = values.includes(selected) ? selected : '';
     }
 
     applyFilters() {
@@ -134,10 +139,16 @@ class GitOops {
 
         timeline.innerHTML = commits.map(commit => this.renderCommit(commit)).join('');
 
-        document.querySelectorAll('.commit-header').forEach(header => {
-            header.addEventListener('click', (e) => {
-                const filesDiv = header.parentElement.querySelector('.commit-files');
-                filesDiv.classList.toggle('expanded');
+        document.querySelectorAll('.commit-header').forEach((header, i) => {
+            const filesDiv = header.parentElement.querySelector('.commit-files');
+            const key = `${commits[i].repo} ${commits[i].hash}`;
+            filesDiv.classList.toggle('expanded', this.expanded.has(key));
+            header.addEventListener('click', () => {
+                if (filesDiv.classList.toggle('expanded')) {
+                    this.expanded.add(key);
+                } else {
+                    this.expanded.delete(key);
+                }
             });
         });
     }
