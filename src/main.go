@@ -2,10 +2,10 @@ package main
 
 import (
 	"embed"
+	"flag"
 	"fmt"
 	"log"
 	"os"
-	"strconv"
 	"time"
 )
 
@@ -28,26 +28,15 @@ type Repo struct {
 }
 
 func main() {
-	port := 8080
-
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "-s", "--serve":
-			if len(os.Args) > 2 && (os.Args[2] == "--port" || os.Args[2] == "-p") {
-				if len(os.Args) > 3 {
-					if p, err := strconv.Atoi(os.Args[3]); err == nil && p > 0 && p < 65536 {
-						port = p
-					} else {
-						fmt.Fprintf(os.Stderr, "Invalid port: %s\n", os.Args[3])
-						os.Exit(1)
-					}
-				} else {
-					fmt.Fprintf(os.Stderr, "--port requires a value\n")
-					os.Exit(1)
-				}
-			}
+		case "server", "serve", "-s", "--serve":
+			opts := parseServerFlags(os.Args[2:])
 			enterRepo()
-			startServer(port)
+			if err := startServer(opts); err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
 		case "-h", "--help", "help":
 			printUsage()
 			os.Exit(0)
@@ -69,6 +58,33 @@ func enterRepo() {
 	}
 }
 
+func parseServerFlags(args []string) serverOptions {
+	var opts serverOptions
+	fs := flag.NewFlagSet("server", flag.ExitOnError)
+	fs.Usage = printUsage
+	fs.IntVar(&opts.port, "port", defaultPort, "")
+	fs.IntVar(&opts.port, "p", defaultPort, "")
+	fs.StringVar(&opts.bind, "bind", "127.0.0.1", "")
+	fs.BoolVar(&opts.open, "open", false, "")
+	fs.BoolVar(&opts.open, "O", false, "")
+	fs.Parse(args)
+
+	if fs.NArg() > 0 {
+		fmt.Fprintf(os.Stderr, "Unexpected argument: %s\n", fs.Arg(0))
+		os.Exit(1)
+	}
+	if opts.port < 1 || opts.port > 65535 {
+		fmt.Fprintf(os.Stderr, "Invalid port: %d\n", opts.port)
+		os.Exit(1)
+	}
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "port" || f.Name == "p" {
+			opts.portSet = true
+		}
+	})
+	return opts
+}
+
 func printUsage() {
 	fmt.Println(`git-timeline - A timeline viewer for git repositories and submodules
 
@@ -76,20 +92,23 @@ USAGE:
     git-timeline [COMMAND]
 
 COMMANDS:
-    serve       Start the web UI server (opens browser on http://localhost:8080)
+    server      Serve the web UI and reload it when commits change
+                (aliases: serve, --serve, -s)
     help        Show this help message
 
-OPTIONS:
-    --port, -p  Specify port for web server (default: 8080)
+SERVER OPTIONS:
+    --port, -p  Port to listen on (default: 8080, or a free port if it is taken)
+    --bind      Address to listen on (default: 127.0.0.1)
+    --open, -O  Open the web UI in the default browser
 
 DEFAULT:
     When run without arguments, prints commits to stdout in chronological order
 
 EXAMPLES:
     git-timeline                        # Print commits to terminal
-    git-timeline --serve                # Start web UI on port 8080
-    git-timeline --serve --port 3000    # Start web UI on port 3000
-    git-timeline --serve -p 9090        # Start web UI on port 9090
+    git-timeline server                 # Serve the web UI and print its URL
+    git-timeline server -O              # Same, and open the browser
+    git-timeline server -p 3000         # Serve on port 3000
     git-timeline --help                 # Show this help
 
 DESCRIPTION:
