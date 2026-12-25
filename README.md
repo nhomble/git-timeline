@@ -17,6 +17,6 @@ The HTML file works offline and shows the commits from when it was made. It incl
 ### tracking multiple repositories
 
 Create another tracking repository `parent` and then `git submodule add` all the child repositories you want to track. Then you can
-use `git-timeline` within `parent` to track all changes.
+use `git-timeline` within `parent` to track all changes. Run `git submodule update --remote` to bring in their latest commits.
 
 Otherwise, `git-timeline` will work on a single repository as well, although you'd probably end up using `git log --graph` in this case.

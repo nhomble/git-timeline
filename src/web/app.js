@@ -113,6 +113,14 @@ class Timeline {
         this.showSidebar(!matchMedia('(max-width: 900px)').matches);
         $('toggle').addEventListener('click', () => this.showSidebar($('filters').hidden));
 
+        $('timeline').addEventListener('click', event => {
+            const button = event.target.closest('[data-copy]');
+            if (button) {
+                event.preventDefault(); // or the row would open
+                this.copy(button);
+            }
+        });
+
         // toggle events do not bubble, so listen while they are captured.
         $('timeline').addEventListener('toggle', ({ target }) => {
             target.open ? this.expanded.add(target.dataset.key) : this.expanded.delete(target.dataset.key);
@@ -278,7 +286,7 @@ class Timeline {
                 <span class="meta">
                     ${single ? '' : `<span class="repo">${this.escapeHtml(commit.repo)}</span>`}
                     <span class="author">${this.escapeHtml(commit.author)}</span>
-                    <span class="hash">${commit.hash.slice(0, 8)}</span>
+                    ${this.renderHash(commit.hash)}
                 </span>
             `);
         }).join('')}</div>`;
@@ -308,7 +316,7 @@ class Timeline {
                             <span class="meta">
                                 ${this.renderTime(commit)}
                                 <span class="author">${this.escapeHtml(commit.author)}</span>
-                                <span class="hash">${commit.hash.slice(0, 8)}</span>
+                                ${this.renderHash(commit.hash)}
                             </span>
                         `)).join('')}
                     </div>`;
@@ -351,31 +359,57 @@ class Timeline {
         return `<span class="message">${this.escapeHtml(commit.message)}${note}</span>`;
     }
 
-    // Undoes everything that landed later in a single commit, so that the
-    // rollback itself is easy to undo. Stops if anything is staged, because that
-    // would become part of the commit.
+    // The command runs in the repository's own clone. It undoes everything that
+    // landed later in a single commit, so that the rollback itself is easy to
+    // undo. It stops if anything is staged, because that would be committed too.
     renderRollback(commit) {
+        const sha = this.renderCopyable(commit.hash);
         const later = this.landedAfter(commit);
         if (later.length === 0) {
-            return '<p>This is the latest change.</p>';
+            return `${sha}<p>This is the latest change.</p>`;
         }
-        const undoes = `<p>Rolling back to here undoes ${this.plural(later.length, 'later change')}.</p>`;
-        if (/ \(HEAD\)$/.test(commit.repo)) {
-            return `${undoes}<p>This submodule is not on a branch, so roll back the parent instead.</p>`;
-        }
-
-        const { path } = this.repos.find(repo => repo.name === commit.repo);
-        const quoted = /^[\w./-]+$/.test(path) ? path : `'${path.replace(/'/g, `'\\''`)}'`;
-        const git = path === '.' ? 'git' : `git -C ${quoted}`;
         const hash = commit.hash.slice(0, 12);
-        const command = `${git} diff --cached --stat --exit-code && ${git} revert -n -m 1 $(${git} rev-list --first-parent ${hash}..HEAD) && ${git} commit -m "Roll back to ${hash}"`;
-        return `${undoes}<code class="command">${this.escapeHtml(command)}</code>`;
+        const command = `git diff --cached --stat --exit-code && git revert -n -m 1 $(git rev-list --first-parent ${hash}..HEAD) && git commit -m "Roll back to ${hash}"`;
+        return `${sha}
+            <p>Rolling back to here undoes ${this.plural(later.length, 'later change')}:</p>
+            ${this.renderCopyable(command)}`;
+    }
+
+    renderHash(hash) {
+        return `<button type="button" class="hash" data-copy="${hash}" title="Copy ${hash}">${hash.slice(0, 8)}</button>`;
+    }
+
+    renderCopyable(text) {
+        const escaped = this.escapeHtml(text);
+        return `<p class="copyable"><code>${escaped}</code><button type="button" data-copy="${escaped}">Copy</button></p>`;
+    }
+
+    async copy(button) {
+        const text = button.dataset.copy;
+        let copied = true;
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            // The clipboard API is missing when the server is opened over plain
+            // HTTP from another machine.
+            const area = document.createElement('textarea');
+            area.value = text;
+            button.after(area);
+            area.select();
+            copied = document.execCommand('copy');
+            area.remove();
+        }
+        const label = button.dataset.label || button.textContent;
+        button.dataset.label = label;
+        button.textContent = copied ? 'Copied' : 'Failed';
+        clearTimeout(button.timer);
+        button.timer = setTimeout(() => { button.textContent = label; }, 1500);
     }
 
     renderChanges(changes, note) {
         return `<ul class="changes">${changes.map(c => `
             <li>
-                <span class="hash">${c.hash.slice(0, 8)}</span>
+                ${this.renderHash(c.hash)}
                 <span>${this.escapeHtml(c.message)}</span>
                 <span class="author">${this.escapeHtml(c.author)}, ${note(c)}</span>
             </li>
