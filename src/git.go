@@ -152,12 +152,23 @@ func getAllRepos() ([]Repo, error) {
 	return repos, nil
 }
 
+// hasCommits reports whether the current branch has any commits. A new
+// repository has none, which makes git log fail.
+func hasCommits(repoPath string) bool {
+	cmd := exec.Command("git", "rev-parse", "--verify", "--quiet", "HEAD")
+	cmd.Dir = repoPath
+	return cmd.Run() == nil
+}
+
 func getRepoCommits(repoPath, repoName string) ([]Commit, error) {
 	// Separate fields with NUL, which cannot appear in names or messages
 	cmd := exec.Command("git", "log", "--pretty=format:%H%x00%an%x00%ae%x00%ad%x00%s", "--date=iso", "-n", "100")
 	cmd.Dir = repoPath
 	output, err := cmd.Output()
 	if err != nil {
+		if !hasCommits(repoPath) {
+			return nil, nil
+		}
 		return nil, err
 	}
 

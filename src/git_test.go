@@ -71,6 +71,33 @@ func TestFetchCommitsFromSubdirectory(t *testing.T) {
 	}
 }
 
+func TestFetchCommitsWhenParentHasNone(t *testing.T) {
+	child := newRepo(t, "child")
+	parent := newRepo(t)
+	git(t, parent, "submodule", "add", "-q", child, "kid")
+	chdir(t, parent)
+
+	commits, err := fetchCommits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(commits) != 1 || commits[0].Message != "child" {
+		t.Errorf("got %+v, want only the child commit", commits)
+	}
+}
+
+func TestGetRepoCommitsReportsBrokenHead(t *testing.T) {
+	dir := newRepo(t, "first")
+	head := filepath.Join(dir, ".git", "HEAD")
+	if err := os.WriteFile(head, []byte("1111111111111111111111111111111111111111\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := getRepoCommits(dir, "repo"); err == nil {
+		t.Error("want an error when HEAD points at a missing commit")
+	}
+}
+
 func TestGetRepoCommitsWithPipes(t *testing.T) {
 	dir := newRepo(t, "feat: a | b | c")
 	git(t, dir, "commit", "-q", "--allow-empty", "--author=Eve | Ops <eve@example.com>", "-m", "second")
