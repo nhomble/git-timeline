@@ -7,6 +7,7 @@ as a `git` plugin, just make sure `git-timeline` is on your `$PATH`.
 - `git timeline` to print all changes including submodules to stdout
 - `git timeline server` to serve a browser view that reloads when commits change
 - `git timeline -o html > timeline.html` to save that view as one file you can open or share
+- `git timeline -h` for all options (`--help` makes git look for a man page)
 
 The server prints its URL so you can open it in any browser or webview. Add `-O` to open your default browser.
 It only listens on `127.0.0.1` unless you pass `--bind`.
