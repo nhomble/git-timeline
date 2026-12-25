@@ -10,6 +10,19 @@ import (
 	"time"
 )
 
+// chdirToRepoRoot moves to the top of the current repository, because git
+// reports submodule paths relative to it. Outside a repository it does nothing.
+func chdirToRepoRoot() {
+	output, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		return
+	}
+	root := strings.TrimRight(string(output), "\r\n")
+	if err := os.Chdir(root); err != nil {
+		log.Printf("Error changing to repository root: %v", err)
+	}
+}
+
 func fetchCommits() ([]Commit, error) {
 	var allCommits []Commit
 

@@ -3,6 +3,8 @@ package main
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -43,6 +45,30 @@ func chdir(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chdir(old) })
+}
+
+func TestFetchCommitsFromSubdirectory(t *testing.T) {
+	child := newRepo(t, "child")
+	parent := newRepo(t, "parent")
+	git(t, parent, "submodule", "add", "-q", child, "kid")
+	sub := filepath.Join(parent, "some", "dir")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	chdir(t, sub)
+
+	chdirToRepoRoot()
+	commits, err := fetchCommits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var messages []string
+	for _, c := range commits {
+		messages = append(messages, c.Message)
+	}
+	if got := strings.Join(messages, ","); got != "parent,child" {
+		t.Errorf("messages = %q, want parent,child", got)
+	}
 }
 
 func TestGetRepoCommitsWithPipes(t *testing.T) {

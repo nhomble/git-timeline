@@ -28,6 +28,8 @@ type Repo struct {
 }
 
 func main() {
+	chdirToRepoRoot()
+
 	port := 8080 // Default port
 
 	if len(os.Args) > 1 {
