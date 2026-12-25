@@ -16,12 +16,15 @@ ifeq ($(GOARCH),$(shell go env GOARCH))
 endif
 endif
 
-.PHONY: all build clean run dev install
+.PHONY: all build test clean run dev install
 
 all: build
 
 build:
 	GOOS=$(GOOS) GOARCH=$(GOARCH) CGO_ENABLED=$(CGO_ENABLED) go build -ldflags="$(LDFLAGS)" -o $(OUTPUT) ./src
+
+test:
+	go test ./...
 
 fmt:
 	go fmt ./...
