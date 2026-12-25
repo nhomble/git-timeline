@@ -12,7 +12,7 @@ as a `git` plugin, just make sure `git-timeline` is on your `$PATH`.
 The server prints its URL so you can open it in any browser or webview. Add `-O` to open your default browser.
 It only listens on `127.0.0.1` unless you pass `--bind`.
 
-The HTML file works offline and shows the commits from when it was made. It includes author emails and file paths.
+The HTML file works offline and shows the commits from when it was made. It includes author emails, file paths and remote URLs.
 
 ### tracking multiple repositories
 

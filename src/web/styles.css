@@ -1,204 +1,410 @@
+:root {
+    color-scheme: light dark;
+    --head: #4a0f24;
+    --side: light-dark(#f6e1da, #2a131b);
+    --sheet: light-dark(#ffffff, #170c10);
+    --tint: light-dark(#fdf3ef, #22121a);
+    --ink: light-dark(#2b0a15, #f3e4e2);
+    --faint: light-dark(#7a5560, #b8999f);
+    --rule: light-dark(#e6d2cc, #45292f);
+    --accent: light-dark(#a3183f, #ffab73);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
+    min-width: 0;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    line-height: 1.6;
-    color: #333;
-    background: #f8f9fa;
-}
-
-header {
-    background: #fff;
-    padding: 2rem 0;
-    text-align: center;
-    border-bottom: 1px solid #e9ecef;
-    margin-bottom: 2rem;
-}
-
-header h1 {
-    font-size: 2.5rem;
-    margin-bottom: 0.5rem;
-    color: #2c3e50;
-}
-
-header p {
-    color: #6c757d;
-    font-size: 1.1rem;
-}
-
-.filters {
-    max-width: 1200px;
-    margin: 0 auto 2rem;
-    padding: 0 1rem;
-    display: flex;
-    gap: 1rem;
-    flex-wrap: wrap;
-    background: #fff;
-    padding: 1.5rem;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-}
-
-.filter-group {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    min-width: 150px;
+    min-height: 100vh;
+    font: 14px/1.45 'Avenir Next', Avenir, 'Segoe UI', Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--sheet);
 }
 
-.filter-group label {
-    font-weight: 600;
-    color: #495057;
-    font-size: 0.9rem;
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
-.filter-group input,
-.filter-group select {
-    padding: 0.5rem;
-    border: 1px solid #ced4da;
-    border-radius: 4px;
-    font-size: 0.9rem;
+a {
+    color: inherit;
+    text-underline-offset: 3px;
 }
 
-.filter-group input:focus,
-.filter-group select:focus {
-    outline: none;
-    border-color: #007bff;
-    box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+a:hover {
+    color: var(--accent);
 }
 
-#search {
-    flex: 1;
-    min-width: 200px;
+/* The header is dark in both modes. */
+header {
+    color-scheme: dark;
+    padding: 1.25rem 1.75rem;
+    color: var(--ink);
+    background: var(--head);
 }
 
-#loading {
-    text-align: center;
-    padding: 2rem;
-    font-size: 1.1rem;
-    color: #6c757d;
+h1 {
+    margin-bottom: 0.625rem;
+    font-size: 1.5rem;
+    line-height: 1.25;
 }
 
-#timeline {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 1rem;
+#repos {
+    max-height: 13rem;
+    overflow: auto;
 }
 
-.commit {
-    background: #fff;
-    margin-bottom: 1rem;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    overflow: hidden;
-    transition: transform 0.2s, box-shadow 0.2s;
+table {
+    border-spacing: 0;
 }
 
-.commit:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
-}
-
-.commit-header {
-    padding: 1rem 1.5rem;
-    border-left: 4px solid #007bff;
-    cursor: pointer;
-}
-
-.commit-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 1rem;
-    margin-bottom: 0.5rem;
-}
-
-.commit-info {
-    flex: 1;
-}
-
-.commit-hash {
-    font-family: monospace;
-    color: #6c757d;
-    font-size: 0.85rem;
-    margin-bottom: 0.25rem;
-}
-
-.commit-message {
-    font-weight: 600;
-    color: #2c3e50;
-    margin-bottom: 0.25rem;
-}
-
-.commit-author {
-    color: #495057;
-    font-size: 0.9rem;
-}
-
-.commit-date {
-    color: #6c757d;
-    font-size: 0.85rem;
+td {
+    padding: 0.1875rem 1.75rem 0.1875rem 0;
+    vertical-align: baseline;
     white-space: nowrap;
 }
 
-.commit-repo {
-    background: #e9ecef;
-    color: #495057;
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    font-size: 0.8rem;
-    font-weight: 500;
+.repo {
+    color: var(--repo);
+    font-weight: 700;
 }
 
-.commit-files {
-    padding: 0 1.5rem 1rem;
-    border-top: 1px solid #e9ecef;
-    background: #f8f9fa;
+.range,
+.remote,
+.hash,
+.files,
+.n {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+}
+
+.remote + .remote {
+    margin-left: 1rem;
+}
+
+.layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+}
+
+.layout.wide {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+#filters {
+    background: var(--side);
+}
+
+.sticky {
+    position: sticky;
+    top: 0;
+    max-height: 100vh;
+    overflow-y: auto;
+    padding: 1.125rem 1.75rem 1.75rem;
+}
+
+.field {
+    display: block;
+    margin-bottom: 0.875rem;
+    font-weight: 700;
+}
+
+.field input {
+    display: block;
+    width: 100%;
+    height: 2rem;
+    border: 0;
+    border-bottom: 1.5px solid var(--ink);
+    border-radius: 0;
+    color: inherit;
+    background: transparent;
+    font: 0.8125rem var(--mono);
+}
+
+::placeholder {
+    color: var(--faint);
+    opacity: 1;
+}
+
+fieldset {
+    margin-top: 1.25rem;
+    border: 0;
+}
+
+legend {
+    margin-bottom: 0.125rem;
+    font-weight: 700;
+}
+
+.option {
+    display: flex;
+    align-items: center;
+    gap: 0.5625rem;
+    padding: 0.1875rem 0;
+    cursor: pointer;
+}
+
+.option input {
+    appearance: none;
+    flex: none;
+    width: 13px;
+    height: 13px;
+    border: 1.5px solid var(--repo, var(--ink));
+    cursor: pointer;
+}
+
+.option input:checked {
+    background: var(--repo, var(--ink));
+    box-shadow: inset 0 0 0 2px var(--side);
+}
+
+.option .label {
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.option:hover .label {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.option.none {
+    color: var(--faint);
+}
+
+#bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.125rem;
+    padding: 0.6875rem 1.75rem;
+    border-bottom: 1.5px solid var(--ink);
+    background: var(--sheet);
+}
+
+#count {
+    font-weight: 700;
+}
+
+#loading {
+    color: var(--accent);
+}
+
+button {
+    border: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+}
+
+button:hover {
+    color: var(--accent);
+}
+
+#timeline {
+    container-type: inline-size;
+}
+
+.empty {
+    padding: 2.5rem 1.75rem;
+}
+
+details {
+    position: relative;
+    border-bottom: 1px solid var(--rule);
+}
+
+summary {
+    display: grid;
+    grid-template-columns: 9rem var(--lanes) minmax(0, 1fr) var(--repo-column) 8rem 4.5rem;
+    gap: 0 1rem;
+    align-items: baseline;
+    padding: 0.5rem 1.75rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+summary::-webkit-details-marker {
     display: none;
 }
 
-.commit-files.expanded {
-    display: block;
+summary:hover,
+[open] {
+    background: var(--tint);
 }
 
-.files-header {
-    padding: 1rem 0 0.5rem;
-    font-weight: 600;
-    color: #495057;
-    font-size: 0.9rem;
+summary:focus-visible {
+    outline-offset: -2px;
 }
 
-.file-list {
+.when {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
-.file-item {
-    background: #fff;
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    font-family: monospace;
-    font-size: 0.8rem;
-    color: #495057;
-    border: 1px solid #dee2e6;
+.day {
+    font-weight: 700;
 }
 
-@media (max-width: 768px) {
-    .filters {
-        flex-direction: column;
+.same-day .day {
+    visibility: hidden;
+}
+
+.lanes {
+    position: absolute;
+    top: 0;
+    bottom: -2px;
+    left: 11.75rem;
+    width: var(--lanes);
+    pointer-events: none;
+}
+
+.stop {
+    position: absolute;
+    top: 12px;
+    left: var(--x);
+    width: 14px;
+    height: 14px;
+    border: 3px solid var(--repo);
+    border-radius: 50%;
+    background: var(--sheet);
+}
+
+[open] .stop {
+    background: var(--repo);
+}
+
+.message {
+    grid-column: 3;
+    overflow-wrap: anywhere;
+}
+
+[open] .message {
+    font-weight: 700;
+}
+
+.meta {
+    display: contents;
+}
+
+.meta > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.meta .repo {
+    grid-column: 4;
+}
+
+.author {
+    grid-column: 5;
+}
+
+.hash {
+    grid-column: 6;
+    text-align: right;
+}
+
+.when time,
+.author,
+.hash {
+    color: var(--faint);
+}
+
+.files {
+    margin-left: calc(12.75rem + var(--lanes));
+    padding: 0 1.75rem 0.75rem 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+}
+
+@container (max-width: 960px) {
+    summary {
+        grid-template-columns: 9rem var(--lanes) minmax(0, 1fr);
     }
 
-    .commit-meta {
-        flex-direction: column;
+    .meta {
+        grid-column: 3;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1rem;
+        font-size: 0.8125rem;
+    }
+}
+
+@container (max-width: 600px) {
+    summary {
+        grid-template-columns: var(--lanes) minmax(0, 1fr);
+        gap: 0 0.75rem;
+        padding-inline: 1rem;
+    }
+
+    .lanes {
+        left: 1rem;
+    }
+
+    .message,
+    .meta,
+    .when {
+        grid-column: 2;
+    }
+
+    .message {
+        grid-row: 1;
+    }
+
+    .when {
+        justify-content: start;
         gap: 0.5rem;
+        font-size: 0.8125rem;
     }
 
-    .commit-date {
-        white-space: normal;
+    .same-day .day {
+        visibility: visible;
+    }
+
+    .files {
+        margin-left: calc(1.75rem + var(--lanes));
+        padding-right: 1rem;
+    }
+}
+
+@media (max-width: 900px) {
+    .layout {
+        display: block;
+    }
+
+    .sticky {
+        position: static;
+        max-height: none;
+    }
+
+    header,
+    .sticky,
+    #bar {
+        padding-inline: 1rem;
+    }
+
+    .field input {
+        font-size: 1rem;
     }
 }
