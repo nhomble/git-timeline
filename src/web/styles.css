@@ -309,14 +309,20 @@ time,
     list-style: none;
 }
 
-.revert {
+.command {
     display: block;
     width: fit-content;
-    margin: 0.125rem 0 0.625rem;
+    margin: 0.25rem 0 0.75rem;
     padding: 0.25rem 0.5rem;
     border: 1.5px solid var(--ink);
     font: 0.75rem var(--mono);
     user-select: all;
+}
+
+/* What rolling back to the open change would undo */
+.undone .message {
+    color: var(--faint);
+    text-decoration: line-through;
 }
 
 /* One commit per line */

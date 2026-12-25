@@ -10,7 +10,7 @@ const REPO_COLORS = [
 ];
 const VIEWS = {
     commits: 'Every commit, by when it was written',
-    main: 'What landed on the branch, and when. Open a change to see how to revert it'
+    main: 'What landed on the branch, and when. Pick a change to roll back to it'
 };
 
 const $ = id => document.getElementById(id);
@@ -116,6 +116,7 @@ class Timeline {
         // toggle events do not bubble, so listen while they are captured.
         $('timeline').addEventListener('toggle', ({ target }) => {
             target.open ? this.expanded.add(target.dataset.key) : this.expanded.delete(target.dataset.key);
+            this.markUndone();
         }, true);
     }
 
@@ -238,6 +239,29 @@ class Timeline {
         $('timeline').innerHTML = this.view === 'main' && tracks.length > 1
             ? this.renderTracks(commits, tracks)
             : this.renderRows(commits);
+        this.markUndone();
+    }
+
+    // Changes that landed after this one in the same repository, newest first.
+    // Entries keep the order of git log --first-parent.
+    landedAfter(commit) {
+        const landed = this.entries.filter(entry => entry.repo === commit.repo && entry.views.includes('main'));
+        return landed.slice(0, landed.findIndex(entry => entry.hash === commit.hash));
+    }
+
+    // Crosses out what rolling back to the picked changes would undo.
+    markUndone() {
+        const undone = new Set();
+        if (this.view === 'main') {
+            this.commits.filter(commit => this.expanded.has(this.keyOf(commit)))
+                .forEach(commit => this.landedAfter(commit).forEach(later => undone.add(this.keyOf(later))));
+        }
+        $('timeline').querySelectorAll('details').forEach(details =>
+            details.classList.toggle('undone', undone.has(details.dataset.key)));
+    }
+
+    keyOf(commit) {
+        return `${this.view} ${commit.repo} ${commit.hash}`;
     }
 
     renderRows(commits) {
@@ -294,9 +318,11 @@ class Timeline {
     }
 
     renderDetails(commit, type, summary) {
-        const key = `${commit.repo} ${commit.hash}`;
+        const key = this.keyOf(commit);
+        // Details that share a name close each other, so each repository has one pick.
+        const name = this.view === 'main' ? `name="${this.escapeHtml(commit.repo)}"` : '';
         return `
-            <details class="${type}" data-key="${this.escapeHtml(key)}" style="--repo: ${this.colors.get(commit.repo)}"
+            <details class="${type}" ${name} data-key="${this.escapeHtml(key)}" style="--repo: ${this.colors.get(commit.repo)}"
                 ${this.expanded.has(key) ? 'open' : ''}>
                 <summary>${summary}</summary>
                 <div class="detail">${this.renderDetail(commit)}</div>
@@ -325,11 +351,24 @@ class Timeline {
         return `<span class="message">${this.escapeHtml(commit.message)}${note}</span>`;
     }
 
-    // A merge is reverted as a whole, relative to the branch it was merged into.
-    revertCommand(commit) {
+    // Undoes everything that landed later in a single commit, so that the
+    // rollback itself is easy to undo.
+    renderRollback(commit) {
+        const later = this.landedAfter(commit);
+        if (later.length === 0) {
+            return '<p>This is the latest change.</p>';
+        }
+        const undoes = `<p>Rolling back to here undoes ${this.plural(later.length, 'later change')}.</p>`;
+        if (/ \(HEAD\)$/.test(commit.repo)) {
+            return `${undoes}<p>This submodule is not on a branch, so roll back the parent instead.</p>`;
+        }
+
         const { path } = this.repos.find(repo => repo.name === commit.repo);
         const quoted = /^[\w./-]+$/.test(path) ? path : `'${path.replace(/'/g, `'\\''`)}'`;
-        return `git ${path === '.' ? '' : `-C ${quoted} `}revert ${commit.merged ? '-m 1 ' : ''}${commit.hash.slice(0, 12)}`;
+        const git = path === '.' ? 'git' : `git -C ${quoted}`;
+        const hash = commit.hash.slice(0, 12);
+        const command = `${git} revert -n -m 1 $(${git} rev-list --first-parent ${hash}..HEAD) && ${git} commit -m "Roll back to ${hash}"`;
+        return `${undoes}<code class="command">${this.escapeHtml(command)}</code>`;
     }
 
     renderChanges(changes, note) {
@@ -362,7 +401,7 @@ class Timeline {
                     : '<p>These commits are not in the local submodule.</p>'}
             `;
         }).join('');
-        return `<code class="revert">${this.escapeHtml(this.revertCommand(commit))}</code>${merged}${bumps}${fileList}`;
+        return `${this.renderRollback(commit)}${merged}${bumps}${fileList}`;
     }
 
     formatDay(value, withYear = false) {
