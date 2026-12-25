@@ -174,3 +174,23 @@ func TestMergeCommitListsFilesItBroughtIn(t *testing.T) {
 		t.Errorf("files = %q, want feature.txt", got)
 	}
 }
+
+func TestGetCommitFilesKeepsNamesIntact(t *testing.T) {
+	dir := newRepo(t)
+	want := []string{" leading space.txt", `say "hi".txt`, "日本.txt"}
+	for _, name := range want {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "files")
+
+	got, err := getCommitFiles(dir, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("files = %q, want %q", got, want)
+	}
+}

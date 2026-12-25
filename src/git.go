@@ -217,7 +217,7 @@ func getRepoCommits(repoPath, repoName string) ([]Commit, error) {
 }
 
 func getCommitFiles(repoPath, hash string) ([]string, error) {
-	cmd := exec.Command("git", "show", "--first-parent", "-m", "--name-only", "--pretty=format:", hash)
+	cmd := exec.Command("git", "show", "-z", "--first-parent", "-m", "--name-only", "--pretty=format:", hash)
 	cmd.Dir = repoPath
 	output, err := cmd.Output()
 	if err != nil {
@@ -225,11 +225,9 @@ func getCommitFiles(repoPath, hash string) ([]string, error) {
 	}
 
 	var files []string
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			files = append(files, line)
+	for _, file := range strings.Split(string(output), "\x00") {
+		if file != "" {
+			files = append(files, file)
 		}
 	}
 
