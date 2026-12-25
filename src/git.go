@@ -115,7 +115,11 @@ func getRepoName(repoPath string) (string, error) {
 }
 
 func getAllRepos() ([]Repo, error) {
-	cmd := exec.Command("git", "submodule", "foreach", "--quiet", `printf "%s\0%s\n" "$name" "$sm_path"`)
+	// Nested submodules are named by path, because their names are only unique
+	// within their own parent.
+	script := `[ "$displaypath" = "$sm_path" ] || name=$displaypath
+printf "%s\0%s\n" "$name" "$displaypath"`
+	cmd := exec.Command("git", "submodule", "foreach", "--quiet", "--recursive", script)
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err

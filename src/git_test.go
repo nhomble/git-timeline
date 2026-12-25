@@ -194,3 +194,28 @@ func TestGetCommitFilesKeepsNamesIntact(t *testing.T) {
 		t.Errorf("files = %q, want %q", got, want)
 	}
 }
+
+func TestGetAllReposIncludesNestedSubmodules(t *testing.T) {
+	lib := newRepo(t, "lib")
+	app := newRepo(t, "app")
+	git(t, app, "submodule", "add", "-q", lib, "lib")
+	git(t, app, "commit", "-q", "-m", "add lib")
+	parent := newRepo(t, "parent")
+	git(t, parent, "submodule", "add", "-q", "--name", "named", app, "app")
+	git(t, parent, "submodule", "update", "-q", "--init", "--recursive")
+	chdir(t, parent)
+
+	repos, err := getAllRepos()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 2 {
+		t.Fatalf("got %+v, want 2 repos", repos)
+	}
+	if repos[0].Path != "app" || !strings.HasPrefix(repos[0].Name, "named (") {
+		t.Errorf("submodule = %+v", repos[0])
+	}
+	if repos[1].Path != "app/lib" || !strings.HasPrefix(repos[1].Name, "app/lib (") {
+		t.Errorf("nested submodule = %+v", repos[1])
+	}
+}
