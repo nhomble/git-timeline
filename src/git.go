@@ -100,8 +100,8 @@ func getRepoName(repoPath string) (string, error) {
 
 func getAllRepos() ([]Repo, error) {
 	// Use git submodule foreach to get all submodules with their names and paths
-	// The command outputs: name|path for each submodule
-	cmd := exec.Command("git", "submodule", "foreach", "--quiet", `printf "%s|%s\n" "$name" "$sm_path"`)
+	// The command outputs the name and path of each submodule, separated by NUL
+	cmd := exec.Command("git", "submodule", "foreach", "--quiet", `printf "%s\0%s\n" "$name" "$sm_path"`)
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err
@@ -113,7 +113,7 @@ func getAllRepos() ([]Repo, error) {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		parts := strings.Split(line, "|")
+		parts := strings.Split(line, "\x00")
 		if len(parts) >= 2 {
 			submoduleName := parts[0]
 			submodulePath := parts[1]
@@ -140,7 +140,8 @@ func getAllRepos() ([]Repo, error) {
 }
 
 func getRepoCommits(repoPath, repoName string) ([]Commit, error) {
-	cmd := exec.Command("git", "log", "--pretty=format:%H|%an|%ae|%ad|%s", "--date=iso", "-n", "100")
+	// Separate fields with NUL, which cannot appear in names or messages
+	cmd := exec.Command("git", "log", "--pretty=format:%H%x00%an%x00%ae%x00%ad%x00%s", "--date=iso", "-n", "100")
 	cmd.Dir = repoPath
 	output, err := cmd.Output()
 	if err != nil {
@@ -155,7 +156,7 @@ func getRepoCommits(repoPath, repoName string) ([]Commit, error) {
 			continue
 		}
 
-		parts := strings.Split(line, "|")
+		parts := strings.Split(line, "\x00")
 		if len(parts) < 5 {
 			continue
 		}
