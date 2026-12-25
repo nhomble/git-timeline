@@ -4,8 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>git-timeline</title>
+    {{- with .}}
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src '{{.ScriptHash}}'; base-uri 'none'; form-action 'none'">
+    <link rel="icon" type="image/svg+xml" href="{{.Favicon}}">
+    <style>{{.CSS}}</style>
+    {{- else}}
     <link rel="stylesheet" href="/web/styles.css">
     <link rel="icon" type="image/svg+xml" href="/web/favicon.svg">
+    {{- end}}
 </head>
 <body>
     <header>
@@ -46,6 +52,11 @@
     <div id="loading">Loading commits...</div>
     <div id="timeline"></div>
 
+    {{- with .}}
+    <script type="application/json" id="commits">{{.Commits}}</script>
+    <script>{{.JS}}</script>
+    {{- else}}
     <script src="/web/app.js"></script>
+    {{- end}}
 </body>
 </html>
