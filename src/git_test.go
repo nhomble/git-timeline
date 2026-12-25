@@ -1,0 +1,83 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"testing"
+)
+
+// git runs a git command in dir, isolated from the user's configuration.
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	args = append([]string{
+		"-c", "user.name=Test",
+		"-c", "user.email=test@example.com",
+		"-c", "protocol.file.allow=always",
+	}, args...)
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+// newRepo creates a repository with one empty commit per message.
+func newRepo(t *testing.T, messages ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	for _, message := range messages {
+		git(t, dir, "commit", "-q", "--allow-empty", "-m", message)
+	}
+	return dir
+}
+
+func chdir(t *testing.T, dir string) {
+	t.Helper()
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chdir(old) })
+}
+
+func TestGetRepoCommitsWithPipes(t *testing.T) {
+	dir := newRepo(t, "feat: a | b | c")
+	git(t, dir, "commit", "-q", "--allow-empty", "--author=Eve | Ops <eve@example.com>", "-m", "second")
+
+	commits, err := getRepoCommits(dir, "repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(commits) != 2 {
+		t.Fatalf("got %d commits, want 2", len(commits))
+	}
+	if got := commits[0].Author; got != "Eve | Ops" {
+		t.Errorf("author = %q", got)
+	}
+	if got := commits[0].Email; got != "eve@example.com" {
+		t.Errorf("email = %q", got)
+	}
+	if got := commits[1].Message; got != "feat: a | b | c" {
+		t.Errorf("message = %q", got)
+	}
+}
+
+func TestGetAllReposWithPipes(t *testing.T) {
+	child := newRepo(t, "child")
+	parent := newRepo(t, "parent")
+	git(t, parent, "submodule", "add", "-q", child, "a|b")
+	chdir(t, parent)
+
+	repos, err := getAllRepos()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 1 || repos[0].Path != "a|b" {
+		t.Fatalf("got %+v, want one repo at a|b", repos)
+	}
+}
