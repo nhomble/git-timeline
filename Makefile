@@ -2,7 +2,6 @@ PROG 		:= git-timeline
 LDFLAGS		:= -w -s
 GOOS		?= $(shell go env GOOS)
 GOARCH		?= $(shell go env GOARCH)
-# Where "go install" puts binaries
 BINDIR		?= $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
 ifeq ($(GOOS),windows)
@@ -31,7 +30,6 @@ clean:
 	rm -f $(PROG)
 	rm -f $(PROG)-*
 
-# "go install ./src" would name the binary "src", after its directory
 install:
 	mkdir -p "$(BINDIR)"
 	go build -ldflags="$(LDFLAGS)" -o "$(BINDIR)/$(PROG)$(shell go env GOEXE)" ./src
