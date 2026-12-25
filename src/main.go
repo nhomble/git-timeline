@@ -124,8 +124,8 @@ func printUsage() {
 	fmt.Println(`git-timeline - A timeline viewer for git repositories and submodules
 
 USAGE:
-    git-timeline [-o FORMAT]
-    git-timeline COMMAND
+    git timeline [-o FORMAT]
+    git timeline COMMAND
 
 OPTIONS:
     --output, -o  Output format: text, or html for one self-contained file
@@ -134,7 +134,7 @@ OPTIONS:
 COMMANDS:
     server      Serve the web UI and reload it when commits change
                 (aliases: serve, --serve, -s)
-    help        Show this help message
+    help        Show this help message (alias: -h)
 
 SERVER OPTIONS:
     --port, -p  Port to listen on (default: 8080, or a free port if it is taken)
@@ -142,15 +142,15 @@ SERVER OPTIONS:
     --open, -O  Open the web UI in the default browser
 
 DEFAULT:
-    When run without arguments, prints commits to stdout in chronological order
+    When run without arguments, prints commits to stdout, newest first
 
 EXAMPLES:
-    git-timeline                        # Print commits to terminal
-    git-timeline -o html > out.html     # Save the web UI as a file
-    git-timeline server                 # Serve the web UI and print its URL
-    git-timeline server -O              # Same, and open the browser
-    git-timeline server -p 3000         # Serve on port 3000
-    git-timeline --help                 # Show this help
+    git timeline                        # Print commits to terminal
+    git timeline -o html > out.html     # Save the web UI as a file
+    git timeline server                 # Serve the web UI and print its URL
+    git timeline server -O              # Same, and open the browser
+    git timeline server -p 3000         # Serve on port 3000
+    git timeline -h                     # Show this help
 
 DESCRIPTION:
     git-timeline helps you track changes across multiple git repositories using
