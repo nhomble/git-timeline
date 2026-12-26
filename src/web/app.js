@@ -8,12 +8,18 @@ const REPO_COLORS = [
     'light-dark(#00757a, #3fd0d0)',
     'light-dark(#7a3b9c, #cf98f0)'
 ];
+const VIEWS = {
+    commits: 'Every commit, by when it was written',
+    main: 'What landed on the branch, and when'
+};
 
 const $ = id => document.getElementById(id);
 
 class Timeline {
     constructor() {
+        this.entries = [];
         this.commits = [];
+        this.view = 'commits';
         this.repos = [];
         this.expanded = new Set();
         this.groups = {
@@ -49,14 +55,30 @@ class Timeline {
         }
     }
 
-    show(repos, commits) {
+    show(repos, entries) {
         this.repos = repos || [];
-        this.commits = (commits || []).sort((a, b) => new Date(b.date) - new Date(a.date));
+        this.entries = entries || [];
         this.colors = new Map(this.repos.map((repo, i) => [repo.name, REPO_COLORS[i % REPO_COLORS.length]]));
         this.showStatus('');
+
+        const wanted = location.hash.slice(1);
+        this.setView(wanted in VIEWS ? wanted : 'commits');
+    }
+
+    setView(view) {
+        this.view = view;
+        this.commits = this.entries
+            .filter(entry => entry.views.includes(view))
+            .sort((a, b) => this.dateOf(b) - this.dateOf(a));
+        document.querySelector(`[name=view][value=${view}]`).checked = true;
+        $('about').textContent = VIEWS[view];
         this.renderHeader();
         this.renderOptions();
         this.applyFilters();
+    }
+
+    dateOf(entry) {
+        return new Date(this.view === 'commits' ? entry.date : entry.landed);
     }
 
     showStatus(text) {
@@ -65,6 +87,11 @@ class Timeline {
     }
 
     setupEventListeners() {
+        $('views').addEventListener('change', event => {
+            history.replaceState(null, '', `#${event.target.value}`);
+            this.setView(event.target.value);
+        });
+
         $('filters').addEventListener('submit', event => event.preventDefault());
         $('filters').addEventListener('input', event => {
             const { group, value } = event.target.dataset;
@@ -86,6 +113,14 @@ class Timeline {
         this.showSidebar(!matchMedia('(max-width: 900px)').matches);
         $('toggle').addEventListener('click', () => this.showSidebar($('filters').hidden));
 
+        $('timeline').addEventListener('click', event => {
+            const button = event.target.closest('[data-copy]');
+            if (button) {
+                event.preventDefault(); // or the row would open
+                this.copy(button);
+            }
+        });
+
         // toggle events do not bubble, so listen while they are captured.
         $('timeline').addEventListener('toggle', ({ target }) => {
             target.open ? this.expanded.add(target.dataset.key) : this.expanded.delete(target.dataset.key);
@@ -106,11 +141,14 @@ class Timeline {
         const newest = this.commits[0];
         const oldest = this.commits[this.commits.length - 1];
         $('range').textContent = newest
-            ? [...new Set([oldest, newest].map(c => this.formatDay(c.date, true)))].join(' – ')
+            ? [...new Set([oldest, newest].map(c => this.formatDay(this.dateOf(c), true)))].join(' – ')
             : 'No commits yet';
 
+        const all = this.entries
+            .filter(entry => entry.views.includes('commits'))
+            .sort((a, b) => new Date(b.landed) - new Date(a.landed));
         $('repos').innerHTML = `<table>${this.repos.map(repo => {
-            const commits = this.commits.filter(c => c.repo === repo.name);
+            const commits = all.filter(c => c.repo === repo.name);
             const range = [...new Set([commits[commits.length - 1], commits[0]].filter(Boolean).map(c => c.hash.slice(0, 8)))];
             return `
                 <tr style="--repo: ${this.colors.get(repo.name)}">
@@ -163,11 +201,11 @@ class Timeline {
         const to = $('date-to').value && new Date(`${$('date-to').value}T23:59:59.999`);
 
         const found = this.commits.filter(commit => {
-            const date = new Date(commit.date);
+            const date = this.dateOf(commit);
             if ((from && date < from) || (to && date > to)) {
                 return false;
             }
-            return [commit.message, commit.author, commit.hash, ...(commit.files || [])]
+            return [commit, ...(commit.merged || [])].flatMap(c => [c.message, c.author, c.hash]).concat(commit.files || [])
                 .join(' ').toLowerCase().includes(query);
         });
 
@@ -189,9 +227,10 @@ class Timeline {
 
         const shown = found.filter(commit => groups.every(group => allows(group, commit)));
         const total = this.commits.length;
+        const noun = this.view === 'main' ? 'change' : 'commit';
         $('count').textContent = shown.length === total
-            ? this.plural(total, 'commit')
-            : `${shown.length} of ${this.plural(total, 'commit')}`;
+            ? this.plural(total, noun)
+            : `${shown.length} of ${this.plural(total, noun)}`;
         $('clear').hidden = !(query || from || to || groups.some(group => group.selected.size > 0));
         this.renderTimeline(shown);
     }
@@ -202,33 +241,73 @@ class Timeline {
             return;
         }
 
-        $('timeline').innerHTML = this.renderRows(commits);
+        const tracks = this.repos.map(repo => repo.name).filter(name => commits.some(c => c.repo === name));
+        $('timeline').innerHTML = this.view === 'main' && tracks.length > 1
+            ? this.renderTracks(commits, tracks)
+            : this.renderRows(commits);
+    }
+
+    keyOf(commit) {
+        return `${this.view} ${commit.repo} ${commit.hash}`;
     }
 
     renderRows(commits) {
         const single = this.repos.length < 2;
         return `<div class="rows ${single ? 'single' : ''}">${commits.map((commit, i) => {
-            const day = this.formatDay(commit.date);
-            const sameDay = i > 0 && this.formatDay(commits[i - 1].date) === day;
-            return this.renderDetails(commit, `
+            const day = this.formatDay(this.dateOf(commit));
+            const sameDay = i > 0 && this.formatDay(this.dateOf(commits[i - 1])) === day;
+            return this.renderDetails(commit, 'row', `
                 <span class="when ${sameDay ? 'same-day' : ''}">
                     <span class="day">${day}</span>
                     ${this.renderTime(commit)}
                 </span>
-                <span class="message">${this.escapeHtml(commit.message)}</span>
+                ${this.renderMessage(commit)}
                 <span class="meta">
                     ${single ? '' : `<span class="repo">${this.escapeHtml(commit.repo)}</span>`}
                     <span class="author">${this.escapeHtml(commit.author)}</span>
-                    <span class="hash">${commit.hash.slice(0, 8)}</span>
+                    ${this.renderHash(commit.hash)}
                 </span>
             `);
         }).join('')}</div>`;
     }
 
-    renderDetails(commit, summary) {
-        const key = `${commit.repo} ${commit.hash}`;
+    // One column per repository and one row per day, so that changes made around
+    // the same time are next to each other.
+    renderTracks(commits, tracks) {
+        const days = new Map();
+        commits.forEach(commit => {
+            const day = this.formatDay(this.dateOf(commit));
+            days.set(day, [...(days.get(day) || []), commit]);
+        });
+        const name = track => `<span class="repo" style="--repo: ${this.colors.get(track)}">${this.escapeHtml(track)}</span>`;
+
+        return `<div class="tracks" style="--tracks: ${tracks.length}">
+            <div class="track-name"></div>
+            ${tracks.map(track => `<div class="track-name">${name(track)}</div>`).join('')}
+            ${[...days].map(([day, dayCommits]) => `
+                <div class="day">${day}</div>
+                ${tracks.map(track => {
+                    const changes = dayCommits.filter(commit => commit.repo === track);
+                    return `<div class="cell ${changes.length ? '' : 'none'}">
+                        ${name(track)}
+                        ${changes.map(commit => this.renderDetails(commit, 'change', `
+                            ${this.renderMessage(commit)}
+                            <span class="meta">
+                                ${this.renderTime(commit)}
+                                <span class="author">${this.escapeHtml(commit.author)}</span>
+                                ${this.renderHash(commit.hash)}
+                            </span>
+                        `)).join('')}
+                    </div>`;
+                }).join('')}
+            `).join('')}
+        </div>`;
+    }
+
+    renderDetails(commit, type, summary) {
+        const key = this.keyOf(commit);
         return `
-            <details class="row" data-key="${this.escapeHtml(key)}" style="--repo: ${this.colors.get(commit.repo)}"
+            <details class="${type}" data-key="${this.escapeHtml(key)}" style="--repo: ${this.colors.get(commit.repo)}"
                 ${this.expanded.has(key) ? 'open' : ''}>
                 <summary>${summary}</summary>
                 <div class="detail">${this.renderDetail(commit)}</div>
@@ -237,14 +316,58 @@ class Timeline {
     }
 
     renderTime(commit) {
-        const date = new Date(commit.date);
+        const date = this.dateOf(commit);
         const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
         return `<time title="${date.toLocaleString()}">${time}</time>`;
     }
 
+    renderMessage(commit) {
+        const note = this.view === 'main' && commit.merged
+            ? ` <span class="note">${this.plural(commit.merged.length, 'commit')}</span>`
+            : '';
+        return `<span class="message">${this.escapeHtml(commit.message)}${note}</span>`;
+    }
+
+    renderHash(hash) {
+        return `<button type="button" class="hash" data-copy="${hash}" title="Copy ${hash}">${hash.slice(0, 8)}</button>`;
+    }
+
+    async copy(button) {
+        const text = button.dataset.copy;
+        let copied = true;
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            // The clipboard API is missing when the server is opened over plain
+            // HTTP from another machine.
+            const area = document.createElement('textarea');
+            area.value = text;
+            button.after(area);
+            area.select();
+            copied = document.execCommand('copy');
+            area.remove();
+        }
+        const label = button.dataset.label || button.textContent;
+        button.dataset.label = label;
+        button.textContent = copied ? 'Copied' : 'Failed';
+        clearTimeout(button.timer);
+        button.timer = setTimeout(() => { button.textContent = label; }, 1500);
+    }
+
+    renderMerged(commits) {
+        return `<ul>${commits.map(c => `
+            <li>
+                ${this.renderHash(c.hash)}
+                <span>${this.escapeHtml(c.message)}</span>
+                <span class="author">${this.escapeHtml(c.author)}, ${this.formatDay(c.date)}</span>
+            </li>
+        `).join('')}</ul>`;
+    }
+
     renderDetail(commit) {
+        const merged = this.view === 'main' && commit.merged ? this.renderMerged(commit.merged) : '';
         const files = (commit.files || []).map(file => `<li>${this.escapeHtml(file)}</li>`).join('');
-        return `<ul class="files">${files || '<li>No files changed</li>'}</ul>`;
+        return `${merged}<ul class="files">${files || '<li>No files changed</li>'}</ul>`;
     }
 
     formatDay(value, withYear = false) {

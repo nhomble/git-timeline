@@ -166,25 +166,33 @@ func hasCommits(repoPath string) bool {
 const maxCommits = "100"
 
 func getRepoCommits(repoPath, repoName string) ([]Commit, error) {
-	commits, err := gitLog(repoPath, "-n", maxCommits)
+	found, err := gitLog(repoPath, "-n", maxCommits)
 	if err != nil {
 		if !hasCommits(repoPath) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	for i := range commits {
-		commits[i].Repo = repoName
+	var commits []Commit
+	for _, c := range found {
+		c.Repo = repoName
+		commits = append(commits, c.Commit)
 	}
 	return commits, nil
 }
 
+type logCommit struct {
+	Commit
+	parents   []string
+	committed time.Time
+}
+
 const (
-	logFormat = "--format=%H%x00%an%x00%ae%x00%aI%x00%s"
-	logFields = 5
+	logFormat = "--format=%H%x00%P%x00%an%x00%ae%x00%aI%x00%cI%x00%s"
+	logFields = 7
 )
 
-func gitLog(repoPath string, args ...string) ([]Commit, error) {
+func gitLog(repoPath string, args ...string) ([]logCommit, error) {
 	// A merge is compared with its first parent, to list what it brought in.
 	args = append([]string{"-c", "log.showSignature=false", "log", "-z", "--raw", "--no-abbrev",
 		"--diff-merges=first-parent", logFormat}, args...)
@@ -199,8 +207,8 @@ func gitLog(repoPath string, args ...string) ([]Commit, error) {
 
 // parseLog reads NUL-separated output: the fields of a commit, then for each
 // file it changed ":mode mode hash hash status" and the file's path.
-func parseLog(tokens []string) ([]Commit, error) {
-	var commits []Commit
+func parseLog(tokens []string) ([]logCommit, error) {
+	var commits []logCommit
 	for len(tokens) > 0 {
 		token := strings.TrimPrefix(tokens[0], "\n")
 		if token == "" {
@@ -212,9 +220,15 @@ func parseLog(tokens []string) ([]Commit, error) {
 			if len(tokens) < logFields {
 				return nil, errors.New("unexpected output from git log")
 			}
-			commit := Commit{Hash: token, Author: tokens[1], Email: tokens[2], Message: tokens[4], Files: []string{}}
+			commit := logCommit{
+				Commit:  Commit{Hash: token, Author: tokens[2], Email: tokens[3], Message: tokens[6], Files: []string{}},
+				parents: strings.Fields(tokens[1]),
+			}
 			var err error
-			if commit.Date, err = time.Parse(time.RFC3339, tokens[3]); err != nil {
+			if commit.Date, err = time.Parse(time.RFC3339, tokens[4]); err != nil {
+				return nil, err
+			}
+			if commit.committed, err = time.Parse(time.RFC3339, tokens[5]); err != nil {
 				return nil, err
 			}
 			commits = append(commits, commit)
