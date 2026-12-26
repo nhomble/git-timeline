@@ -33,40 +33,38 @@ func gitError(err error) error {
 }
 
 func fetchCommits() ([]Commit, error) {
-	var allCommits []Commit
-
-	if isGitRepo(".") {
-		parentRepoName, err := getRepoName(".")
-		if err != nil {
-			log.Printf("Error getting repo name: %v", err)
-			cwd, err := os.Getwd()
-			if err != nil {
-				return nil, fmt.Errorf("failed to get current directory: %v", err)
-			}
-			parentRepoName = filepath.Base(cwd)
-		}
-
-		commits, err := getRepoCommits(".", parentRepoName)
-		if err != nil {
-			return nil, err
-		}
-		allCommits = append(allCommits, commits...)
-	}
-
-	repos, err := getAllRepos()
+	repos, err := listRepos()
 	if err != nil {
-		log.Printf("Error listing submodules: %v", gitError(err))
+		log.Printf("Error listing repositories: %v", gitError(err))
 	}
+	var allCommits []Commit
 	for _, repo := range repos {
 		commits, err := getRepoCommits(repo.Path, repo.Name)
 		if err != nil {
+			if repo.Path == "." {
+				return nil, err
+			}
 			log.Printf("Error getting commits for repo %s: %v", repo.Name, err)
 			continue
 		}
 		allCommits = append(allCommits, commits...)
 	}
-
 	return allCommits, nil
+}
+
+// listRepos returns the current repository followed by its submodules. If the
+// submodules cannot be listed, it still returns the current repository.
+func listRepos() ([]Repo, error) {
+	var repos []Repo
+	if isGitRepo(".") {
+		name, err := getRepoName(".")
+		if err != nil {
+			return nil, err
+		}
+		repos = append(repos, Repo{Name: name, Path: "."})
+	}
+	submodules, err := getAllRepos()
+	return append(repos, submodules...), err
 }
 
 func isGitRepo(path string) bool {

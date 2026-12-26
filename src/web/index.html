@@ -15,44 +15,45 @@
 </head>
 <body>
     <header>
-        <h1>git-timeline</h1>
-        <p>Timeline view of what changed across your repositories</p>
+        <h1 id="range">git-timeline</h1>
+        <div id="repos"></div>
     </header>
 
-    <div class="filters">
-        <div class="filter-group">
-            <label for="author-filter">Author:</label>
-            <select id="author-filter">
-                <option value="">All authors</option>
-            </select>
-        </div>
-
-        <div class="filter-group">
-            <label for="repo-filter">Repository:</label>
-            <select id="repo-filter">
-                <option value="">All repositories</option>
-            </select>
-        </div>
-
-        <div class="filter-group">
-            <label for="date-from">From:</label>
-            <input type="datetime-local" id="date-from">
-        </div>
-
-        <div class="filter-group">
-            <label for="date-to">To:</label>
-            <input type="datetime-local" id="date-to">
-        </div>
-
-        <div class="filter-group">
-            <input type="text" id="search" placeholder="Search commits...">
-        </div>
+    <div class="layout" id="layout">
+        <form id="filters" aria-label="Filters">
+            <div class="sticky">
+                <label class="field">Search
+                    <input type="search" id="search" placeholder="message, author, file" autocomplete="off" spellcheck="false">
+                </label>
+                <label class="field">From
+                    <input type="date" id="date-from" autocomplete="off">
+                </label>
+                <label class="field">To
+                    <input type="date" id="date-to" autocomplete="off">
+                </label>
+                <fieldset id="repo-filter" hidden>
+                    <legend>Repository</legend>
+                    <div class="options"></div>
+                </fieldset>
+                <fieldset id="author-filter" hidden>
+                    <legend>Author</legend>
+                    <div class="options"></div>
+                </fieldset>
+            </div>
+        </form>
+        <main>
+            <div id="bar">
+                <button type="button" id="toggle" aria-controls="filters">Hide filters</button>
+                <output id="count"></output>
+                <button type="button" id="clear" hidden>Clear filters</button>
+                <span id="loading" role="status">Loading commits...</span>
+            </div>
+            <div id="timeline"></div>
+        </main>
     </div>
 
-    <div id="loading">Loading commits...</div>
-    <div id="timeline"></div>
-
     {{- with .}}
+    <script type="application/json" id="repos-data">{{.Repos}}</script>
     <script type="application/json" id="commits">{{.Commits}}</script>
     <script>{{.JS}}</script>
     {{- else}}
