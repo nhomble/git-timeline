@@ -164,76 +164,77 @@ func hasCommits(repoPath string) bool {
 	return cmd.Run() == nil
 }
 
+// maxCommits is how many commits to show for each repository.
+const maxCommits = "100"
+
 func getRepoCommits(repoPath, repoName string) ([]Commit, error) {
-	// Separate fields with NUL, which cannot appear in names or messages
-	cmd := exec.Command("git", "log", "--pretty=format:%H%x00%an%x00%ae%x00%ad%x00%s", "--date=iso", "-n", "100")
-	cmd.Dir = repoPath
-	output, err := cmd.Output()
+	commits, err := gitLog(repoPath, "-n", maxCommits)
 	if err != nil {
 		if !hasCommits(repoPath) {
 			return nil, nil
 		}
 		return nil, err
 	}
-
-	var commits []Commit
-	lines := strings.Split(string(output), "\n")
-
-	for _, line := range lines {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-
-		parts := strings.Split(line, "\x00")
-		if len(parts) < 5 {
-			continue
-		}
-
-		date, err := time.Parse("2006-01-02 15:04:05 -0700", parts[3])
-		if err != nil {
-			log.Printf("Error parsing date %s: %v", parts[3], err)
-			continue
-		}
-
-		files, err := getCommitFiles(repoPath, parts[0])
-		if err != nil {
-			log.Printf("Error getting files for commit %s: %v", parts[0], err)
-			files = []string{}
-		}
-		if files == nil {
-			files = []string{}
-		}
-
-		commit := Commit{
-			Hash:    parts[0],
-			Author:  parts[1],
-			Email:   parts[2],
-			Date:    date,
-			Message: parts[4],
-			Files:   files,
-			Repo:    repoName,
-		}
-
-		commits = append(commits, commit)
+	for i := range commits {
+		commits[i].Repo = repoName
 	}
-
 	return commits, nil
 }
 
-func getCommitFiles(repoPath, hash string) ([]string, error) {
-	cmd := exec.Command("git", "show", "-z", "--first-parent", "-m", "--name-only", "--pretty=format:", hash)
+const (
+	logFormat = "--format=%H%x00%an%x00%ae%x00%aI%x00%s"
+	logFields = 5
+)
+
+func gitLog(repoPath string, args ...string) ([]Commit, error) {
+	// A merge is compared with its first parent, to list what it brought in.
+	args = append([]string{"-c", "log.showSignature=false", "log", "-z", "--raw", "--no-abbrev",
+		"--diff-merges=first-parent", logFormat}, args...)
+	cmd := exec.Command("git", args...)
 	cmd.Dir = repoPath
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err
 	}
+	return parseLog(strings.Split(string(output), "\x00"))
+}
 
-	var files []string
-	for _, file := range strings.Split(string(output), "\x00") {
-		if file != "" {
-			files = append(files, file)
+// parseLog reads NUL-separated output: the fields of a commit, then for each
+// file it changed ":mode mode hash hash status" and the file's path.
+func parseLog(tokens []string) ([]Commit, error) {
+	var commits []Commit
+	for len(tokens) > 0 {
+		token := strings.TrimPrefix(tokens[0], "\n")
+		if token == "" {
+			tokens = tokens[1:]
+			continue
 		}
-	}
 
-	return files, nil
+		if !strings.HasPrefix(token, ":") {
+			if len(tokens) < logFields {
+				return nil, errors.New("unexpected output from git log")
+			}
+			commit := Commit{Hash: token, Author: tokens[1], Email: tokens[2], Message: tokens[4], Files: []string{}}
+			var err error
+			if commit.Date, err = time.Parse(time.RFC3339, tokens[3]); err != nil {
+				return nil, err
+			}
+			commits = append(commits, commit)
+			tokens = tokens[logFields:]
+			continue
+		}
+
+		change := strings.Fields(token[1:])
+		paths := 1
+		if len(change) == 5 && strings.ContainsAny(change[4][:1], "RC") {
+			paths = 2 // a rename or copy lists the old path first
+		}
+		if len(change) != 5 || len(tokens) <= paths || len(commits) == 0 {
+			return nil, errors.New("unexpected output from git log")
+		}
+		last := &commits[len(commits)-1]
+		last.Files = append(last.Files, tokens[paths])
+		tokens = tokens[paths+1:]
+	}
+	return commits, nil
 }

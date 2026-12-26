@@ -175,7 +175,7 @@ func TestMergeCommitListsFilesItBroughtIn(t *testing.T) {
 	}
 }
 
-func TestGetCommitFilesKeepsNamesIntact(t *testing.T) {
+func TestFilesKeepNamesIntact(t *testing.T) {
 	dir := newRepo(t)
 	want := []string{" leading space.txt", `say "hi".txt`, "日本.txt"}
 	for _, name := range want {
@@ -186,10 +186,11 @@ func TestGetCommitFilesKeepsNamesIntact(t *testing.T) {
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "files")
 
-	got, err := getCommitFiles(dir, "HEAD")
+	commits, err := getRepoCommits(dir, "repo")
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := commits[0].Files
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("files = %q, want %q", got, want)
 	}
@@ -217,5 +218,24 @@ func TestGetAllReposIncludesNestedSubmodules(t *testing.T) {
 	}
 	if repos[1].Path != "app/lib" || !strings.HasPrefix(repos[1].Name, "app/lib (") {
 		t.Errorf("nested submodule = %+v", repos[1])
+	}
+}
+
+func TestRenamedFileListsNewName(t *testing.T) {
+	dir := newRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, "old"), []byte("text\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "add")
+	git(t, dir, "mv", "old", "new")
+	git(t, dir, "commit", "-q", "-m", "rename")
+
+	commits, err := getRepoCommits(dir, "repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(commits[0].Files, ","); got != "new" {
+		t.Errorf("files = %q, want new", got)
 	}
 }
