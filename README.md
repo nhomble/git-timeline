@@ -1,5 +1,8 @@
 # git-timeline
 
+> [!IMPORTANT]
+> This project is archived.
+
 ## usage
 
 as a `git` plugin, just make sure `git-timeline` is on your `$PATH`.
