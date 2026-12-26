@@ -11,7 +11,7 @@ import (
 func TestWriteHTML(t *testing.T) {
 	want := `</script><script>alert("x")</script> <!-- 日本`
 	var buf bytes.Buffer
-	if err := writeHTML(&buf, []Repo{{Name: want}}, []Commit{{Hash: "abc", Message: want, Files: []string{}}}); err != nil {
+	if err := writeHTML(&buf, []Repo{{Name: want}}, []Entry{{Commit: Commit{Hash: "abc", Message: want, Files: []string{}}}}); err != nil {
 		t.Fatal(err)
 	}
 	html := buf.String()

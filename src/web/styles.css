@@ -59,6 +59,37 @@ h1 {
     line-height: 1.25;
 }
 
+#views {
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    margin: 0 0 0.875rem;
+    border: 1.5px solid var(--ink);
+}
+
+#views label {
+    position: relative;
+    padding: 0.25rem 0.75rem;
+    cursor: pointer;
+}
+
+#views label + label {
+    border-left: 1.5px solid var(--ink);
+}
+
+#views input {
+    position: absolute;
+    inset: 0;
+    appearance: none;
+    cursor: pointer;
+}
+
+#views label:has(:checked) {
+    color: var(--head);
+    background: var(--ink);
+    font-weight: 700;
+}
+
 #repos {
     max-height: 13rem;
     overflow: auto;
@@ -199,6 +230,10 @@ legend {
     font-weight: 700;
 }
 
+#about {
+    color: var(--faint);
+}
+
 #loading {
     color: var(--accent);
 }
@@ -245,7 +280,8 @@ summary:hover,
 
 time,
 .author,
-.hash {
+.hash,
+.note {
     color: var(--faint);
 }
 
@@ -258,6 +294,11 @@ time,
     font-weight: 700;
 }
 
+.note {
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+
 .day {
     font-weight: 700;
     white-space: nowrap;
@@ -268,6 +309,7 @@ time,
     list-style: none;
 }
 
+/* One commit per line */
 .row {
     border-bottom: 1px solid var(--rule);
 }
@@ -313,6 +355,57 @@ time,
     text-align: right;
 }
 
+/* One column per repository */
+.tracks {
+    display: grid;
+    grid-template-columns: 7.5rem repeat(var(--tracks), minmax(15rem, 1fr));
+    max-height: calc(100vh - 2.75rem);
+    overflow: auto;
+}
+
+.track-name {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1.5px solid var(--ink);
+    background: var(--sheet);
+}
+
+.tracks > .day {
+    padding: 0.5rem 0.75rem 0.5rem 1.75rem;
+    border-bottom: 1px solid var(--rule);
+}
+
+.cell {
+    border-bottom: 1px solid var(--rule);
+    border-left: 1px solid var(--rule);
+}
+
+.cell > .repo {
+    display: none;
+}
+
+.change > summary,
+.change .detail {
+    padding: 0.5rem 0.75rem;
+}
+
+.change .detail {
+    padding-top: 0;
+}
+
+.change .message {
+    display: block;
+}
+
+.change .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    font-size: 0.8125rem;
+}
+
 @container (max-width: 800px) {
     .row > summary,
     .single .row > summary {
@@ -356,6 +449,31 @@ time,
 
     .row .detail {
         padding: 0 1rem 0.5rem;
+    }
+
+    .tracks {
+        display: block;
+        max-height: none;
+    }
+
+    .track-name,
+    .cell.none {
+        display: none;
+    }
+
+    .tracks > .day {
+        padding: 1rem 1rem 0.25rem;
+        border-bottom: 1.5px solid var(--ink);
+    }
+
+    .cell {
+        padding: 0.5rem 0.25rem;
+        border-left: 0;
+    }
+
+    .cell > .repo {
+        display: block;
+        padding: 0 0.75rem;
     }
 }
 
